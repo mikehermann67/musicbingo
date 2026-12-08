@@ -322,6 +322,10 @@
   .host-hint, .host-small{ font-size:12.5px; opacity:0.7; }
   .host-check{ display:flex; gap:8px; align-items:center; font-size:14px; cursor:pointer; }
   .host-select{ background:#14121a; color:#ece6d6; border:1px solid var(--line-dark); border-radius:8px; padding:9px 10px; font:14px 'Work Sans',sans-serif; width:100%; min-width:0; }
+  .timer-clock{ font-family:'Anton',sans-serif; font-size:56px; line-height:1; min-width:120px; color:var(--gold); }
+  .timer-clock.warn{ color:#ff8f9e; }
+  .timer-clock.done{ color:var(--pink); animation:timerflash 0.6s steps(2) infinite; }
+  @keyframes timerflash{ 50%{ opacity:0.25; } }
   .up-next{ padding:10px 16px; }
   .up-next ol{ margin:6px 0 0; padding-left:22px; font-size:15px; }
   .up-next li{ padding:2px 0; }
@@ -355,6 +359,9 @@
   .dv-label{ font-size:clamp(13px,1.4vw,20px); letter-spacing:0.14em; text-transform:uppercase; opacity:0.6; font-weight:700; }
   .dv-pattern{ font-size:clamp(20px,2.6vw,38px); font-weight:700; margin:8px 0 18px; }
   .dv-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; max-width:min(36vw,48vh); }
+  .dv-timer{ font-family:'Anton',sans-serif; font-size:clamp(60px,12vw,170px); line-height:1; color:var(--gold); margin-top:2vh; text-align:center; }
+  .dv-timer.warn{ color:#ff8f9e; }
+  .dv-timer.done{ color:var(--pink); animation:timerflash 0.6s steps(2) infinite; }
   .dv-note{ font-size:clamp(12px,1.3vw,18px); opacity:0.6; margin-top:10px; }
   .dv-grid div{ aspect-ratio:1; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid var(--line-dark); }
   .dv-grid div.on{ background:var(--gold); border-color:var(--gold); }
@@ -629,11 +636,38 @@
         <button class="host-btn big" id="hostNextBtn" type="button">Next song &#9654;</button>
         <button class="host-btn" id="hostUndoBtn" type="button">&#8630; Undo last</button>
       </div>
+      <div class="host-controls" style="align-items:center; gap:8px;">
+        <span class="host-small">Extend song:</span>
+        <button class="host-btn" type="button" data-extend="5">+5s</button>
+        <button class="host-btn" type="button" data-extend="10">+10s</button>
+        <button class="host-btn" type="button" data-extend="15">+15s</button>
+        <span class="host-small" id="extendNote"></span>
+      </div>
+      <div class="host-box timer-box" id="timerBox">
+        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+          <div class="timer-clock" id="hostTimerClock">0:30</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button class="host-btn" id="hostTimerToggleBtn" type="button">Start</button>
+            <button class="host-btn" id="hostTimerResetBtn" type="button">Reset</button>
+            <select id="hostTimerSelect" class="host-select" style="width:auto;" title="Timer length">
+              <option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option>
+              <option value="30">30 sec</option><option value="45">45 sec</option><option value="60">1 min</option>
+              <option value="90">1.5 min</option><option value="120">2 min</option><option value="180">3 min</option>
+              <option value="300">5 min</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:10px;">
+          <label class="host-check"><input type="checkbox" id="hostTimerAutoToggle"> Start when I call a song</label>
+          <label class="host-check"><input type="checkbox" id="hostTimerBeepToggle"> Beep at zero</label>
+          <label class="host-check"><input type="checkbox" id="hostTimerDisplayToggle"> Show on projector</label>
+        </div>
+      </div>
       <div class="host-box up-next" id="upNextBox">
         <div class="host-small" style="text-transform:uppercase; letter-spacing:0.1em; font-weight:700;">Up next</div>
         <ol id="upNextList"></ol>
       </div>
-      <div class="host-hint">Keyboard: Space or &rarr; = next song &middot; P = play/pause &middot; Esc = close</div>
+      <div class="host-hint">Keyboard: Space or &rarr; = next song &middot; P = play/pause &middot; T = timer &middot; Esc = close</div>
       <div id="hostMsg"></div>
 
       <div class="host-box">
@@ -737,6 +771,7 @@
     </div>
     <div class="dv-songs">
       <div class="dv-now" id="dvNow"></div>
+      <div class="dv-timer" id="dvTimer" style="display:none;"></div>
       <div class="dv-label" style="margin-top:22px;">Already played</div>
       <ul class="dv-list" id="dvList"></ul>
     </div>
@@ -783,7 +818,11 @@
     winPattern: "line",
     roundName: "",
     hostHideAnswer: false,
-    displayShowCurrent: false
+    displayShowCurrent: false,
+    timerSeconds: 30,
+    timerAuto: false,
+    timerBeep: true,
+    timerOnDisplay: true
   };
   var numCardsToMake = 4;
   var pendingParse = null; // holds parsed rows awaiting column mapping
@@ -2029,6 +2068,7 @@
     revealed = false;
     game.called.push(id);
     saveGame();
+    if(settings.timerAuto){ timerPause(); timerReset(); timerStart(); }
     renderHost();
     if(settings.hostPlayback) playCurrent();
   }
@@ -2037,6 +2077,7 @@
     if(playback.playing) pausePlayback(false);
     var id = game.called.pop();
     revealed = false;
+    timerReset();
     game.queue.unshift(id);
     playback.loadedTrackId = '';
     saveGame();
@@ -2063,6 +2104,7 @@
     if(playback.playing) pausePlayback(false);
     game = { queue: [], called: [] };
     revealed = false;
+    timerReset();
     playback.loadedTrackId = '';
     setHostMsg('', '');
     reconcileGame();
@@ -2087,6 +2129,12 @@
     hostEl('hostAutoAdvanceToggle').checked = !!settings.autoAdvance;
     hostEl('hostStartSelect').value = settings.startMode || 'start';
     if(!hostEl('hostStartSelect').value) hostEl('hostStartSelect').value = 'start';
+    hostEl('hostTimerSelect').value = String(settings.timerSeconds || 30);
+    if(!hostEl('hostTimerSelect').value) hostEl('hostTimerSelect').value = '30';
+    hostEl('hostTimerAutoToggle').checked = !!settings.timerAuto;
+    hostEl('hostTimerBeepToggle').checked = !!settings.timerBeep;
+    hostEl('hostTimerDisplayToggle').checked = !!settings.timerOnDisplay;
+    if(!timer.total) timerReset(); else renderTimer();
     hostEl('hostPatternSelect').value = settings.winPattern || 'line';
     hostEl('hostRoundName').value = settings.roundName || '';
     hostEl('hostHideAnswerToggle').checked = !!settings.hostHideAnswer;
@@ -2391,13 +2439,25 @@
   function fadeOutThen(ms, fn){
     rampVolume(baseVolume(), 0, ms).then(fn);
   }
+  var clipEnding = false, pendingExtendMs = 0;
   function endOfClip(){
     stopClipTicker();
     if(transitioning) return;
     transitioning = true;
+    clipEnding = true;
+    pendingExtendMs = 0;
     var next = settings.autoAdvance && game.queue.length > 0;
     function after(){
       transitioning = false;
+      clipEnding = false;
+      if(pendingExtendMs > 0 && playback.playing){      // host asked for more time during the fade-out
+        var ms = pendingExtendMs; pendingExtendMs = 0;
+        fadeSeq++;
+        setVol(baseVolume());
+        startClip(ms);
+        return;
+      }
+      pendingExtendMs = 0;
       if(next){ hostNext(true); }
       else { pausePlayback(true); setTimeout(function(){ setVol(baseVolume()); }, 600); }
     }
@@ -2519,6 +2579,119 @@
     }).catch(function(err){ setHostMsg(describePlayError(err), 'warn'); });
   }
 
+  /* ---- round timer ---- */
+  var timer = { running:false, endsAt:0, remainingMs:0, total:0 };
+  var timerInt = null, timerAudio = null;
+  function timerTotalMs(){ return (settings.timerSeconds || 30) * 1000; }
+  function timerLeft(){ return timer.running ? Math.max(0, timer.endsAt - Date.now()) : timer.remainingMs; }
+  function timerBeepNow(){
+    if(!settings.timerBeep) return;
+    try{
+      if(!timerAudio){ var AC = window.AudioContext || window.webkitAudioContext; if(AC) timerAudio = new AC(); }
+      if(!timerAudio) return;
+      if(timerAudio.state === 'suspended') timerAudio.resume();
+      [0, 0.28, 0.56].forEach(function(d, i){
+        var o = timerAudio.createOscillator(), g = timerAudio.createGain();
+        o.type = 'square'; o.frequency.value = i === 2 ? 1100 : 800;
+        g.gain.value = 0.15;
+        o.connect(g); g.connect(timerAudio.destination);
+        o.start(timerAudio.currentTime + d); o.stop(timerAudio.currentTime + d + 0.2);
+      });
+    }catch(e){}
+  }
+  function renderTimer(){
+    var left = timerLeft();
+    var clock = hostEl('hostTimerClock');
+    clock.textContent = fmtClock(left);
+    var done = !timer.running && left <= 0 && timer.total > 0;
+    clock.className = 'timer-clock' + (done ? ' done' : (timer.running && left <= 5000 ? ' warn' : ''));
+    var btn = hostEl('hostTimerToggleBtn');
+    btn.textContent = timer.running ? 'Pause' : ((left > 0 && left < timer.total) ? 'Resume' : 'Start');
+  }
+  function timerStop(){ if(timerInt){ clearInterval(timerInt); timerInt = null; } }
+  function timerReset(){
+    timerStop();
+    timer.running = false; timer.total = timerTotalMs(); timer.remainingMs = timer.total;
+    renderTimer(); broadcastDisplay();
+  }
+  function timerStart(){
+    if(timer.running) return;
+    if(timer.remainingMs <= 0) timer.remainingMs = timerTotalMs();
+    if(!timer.total) timer.total = timerTotalMs();
+    timer.endsAt = Date.now() + timer.remainingMs;
+    timer.running = true;
+    try{ if(settings.timerBeep && !timerAudio){ var AC = window.AudioContext || window.webkitAudioContext; if(AC) timerAudio = new AC(); } if(timerAudio && timerAudio.state === 'suspended') timerAudio.resume(); }catch(e){}
+    timerStop();
+    timerInt = setInterval(function(){
+      if(timerLeft() <= 0){
+        timerStop(); timer.running = false; timer.remainingMs = 0;
+        renderTimer(); broadcastDisplay(); timerBeepNow();
+      } else renderTimer();
+    }, 200);
+    renderTimer(); broadcastDisplay();
+  }
+  function timerPause(){
+    if(!timer.running) return;
+    timer.remainingMs = timerLeft(); timer.running = false; timerStop();
+    renderTimer(); broadcastDisplay();
+  }
+  function timerToggle(){ if(timer.running) timerPause(); else timerStart(); }
+
+  /* ---- extend the current song ---- */
+  var extendNoteTimer = null;
+  function extendNote(txt){
+    var el = hostEl('extendNote'); el.textContent = txt;
+    clearTimeout(extendNoteTimer);
+    extendNoteTimer = setTimeout(function(){ el.textContent = ''; }, 2500);
+  }
+  function timerExtend(ms){
+    var left = timerLeft();
+    if(timer.running){
+      timer.endsAt += ms;
+      if(timer.total < left + ms) timer.total = left + ms;
+      renderTimer(); broadcastDisplay(); return true;
+    }
+    if(left <= 0 && timer.total > 0){            // timer already hit zero: give it fresh time and run it
+      timer.remainingMs = ms; timer.total = ms; timerStart(); return true;
+    }
+    if(left > 0 && left < timer.total){          // paused part-way
+      timer.remainingMs += ms; if(timer.total < timer.remainingMs) timer.total = timer.remainingMs;
+      renderTimer(); broadcastDisplay(); return true;
+    }
+    return false;
+  }
+  function clipExtend(ms){
+    if(!settings.hostPlayback || !(settings.clipSeconds > 0)) return false;
+    var cur = currentTrack();
+    if(!cur) return false;
+    if(clipEnding){ pendingExtendMs += ms; return true; }           // clip was fading out: keep playing
+    if(playback.clipTicker){                                         // clip still running: push the end back
+      playback.clipEndsAt += ms; playback.clipRemainingMs = playback.clipEndsAt - Date.now();
+      updateCountdown(fmtClock(playback.clipRemainingMs) + ' left');
+      return true;
+    }
+    if(!playback.playing && playback.loadedTrackId === cur.id){      // clip already stopped (or paused): carry on from here
+      var dev = deviceForPlayback();
+      if(!dev) return false;
+      var base = baseVolume();
+      var add = playback.clipRemainingMs > 0 ? playback.clipRemainingMs + ms : ms;
+      spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(dev)).then(function(res){
+        if(!res.ok){ setHostMsg(describePlayError(playError(res)), 'warn'); return; }
+        playback.playing = true; updatePlayButton();
+        fadeSeq++; setVol(base);
+        startClip(add);
+      }).catch(function(err){ setHostMsg(describePlayError(err), 'warn'); });
+      return true;
+    }
+    return false;
+  }
+  function extendSong(sec){
+    var ms = sec * 1000;
+    activateAudio();
+    var a = clipExtend(ms), b = timerExtend(ms);
+    extendNote(a || b ? '+' + sec + 's added' : 'Nothing running to extend');
+  }
+
   /* ---- projector display ---- */
   var DISPLAY_KEY = 'mb_display_state';
   var displayChannel = null;
@@ -2532,7 +2705,8 @@
       round: settings.roundName || '', pattern: p.name, patternDesc: p.desc, cells: p.cells || null, lines: patternLines().map(function(L){ return L.idx; }),
       showCurrent: !!(settings.displayShowCurrent || revealed),
       current: cur ? { title: cur.title, artist: cur.artist } : null,
-      previous: prev
+      previous: prev,
+      timer: settings.timerOnDisplay ? { running: timer.running, endsAt: timer.endsAt, remainingMs: timer.remainingMs, total: timer.total } : null
     };
   }
   function broadcastDisplay(){
@@ -2540,8 +2714,21 @@
     try{ localStorage.setItem(DISPLAY_KEY, JSON.stringify(st)); }catch(e){}
     try{ if(displayChannel) displayChannel.postMessage(st); }catch(e){}
   }
+  var dvTimerState = null;
+  function updateDvTimer(){
+    var el = hostEl('dvTimer');
+    var t = dvTimerState;
+    if(!t){ el.style.display = 'none'; return; }
+    var left = t.running ? Math.max(0, t.endsAt - Date.now()) : t.remainingMs;
+    el.style.display = 'block';
+    el.textContent = fmtClock(left);
+    var done = !t.running && left <= 0 && t.total > 0;
+    el.className = 'dv-timer' + (done ? ' done' : (t.running && left <= 5000 ? ' warn' : ''));
+  }
   function renderDisplay(st){
     if(!st) return;
+    dvTimerState = st.timer || null;
+    updateDvTimer();
     hostEl('dvRound').textContent = st.round || 'Music Bingo';
     hostEl('dvCount').textContent = st.count + ' song' + (st.count === 1 ? '' : 's') + ' played · ' + st.left + ' to go';
     hostEl('dvPattern').textContent = st.pattern + (st.patternDesc ? ' — ' + st.patternDesc : '');
@@ -2579,6 +2766,7 @@
     hostEl('dvLogo').src = DEFAULT_PROJECTOR_LOGO;
     kv.get('mb_logo').then(function(v){ if(v) hostEl('dvLogo').src = v; }).catch(function(){});
     try{ var raw = localStorage.getItem(DISPLAY_KEY); if(raw) renderDisplay(JSON.parse(raw)); else renderDisplay({ count:0, left:0, round:'', pattern:'Any line', patternDesc:'', cells:null, current:null, previous:[] }); }catch(e){}
+    setInterval(updateDvTimer, 200);
     window.addEventListener('storage', function(e){
       if(e.key === DISPLAY_KEY && e.newValue){ try{ renderDisplay(JSON.parse(e.newValue)); }catch(err){} }
     });
@@ -2628,6 +2816,16 @@
     hostEl('hostHideAnswerToggle').onchange = function(e){ settings.hostHideAnswer = e.target.checked; saveState(); renderHost(); };
     hostEl('hostDisplayCurrentToggle').onchange = function(e){ settings.displayShowCurrent = e.target.checked; saveState(); broadcastDisplay(); };
     hostEl('hostRevealBtn').onclick = function(){ revealed = true; renderHost(); };
+    document.querySelectorAll('[data-extend]').forEach(function(b){ b.onclick = function(){ extendSong(parseInt(b.getAttribute('data-extend'), 10)); }; });
+    hostEl('hostTimerToggleBtn').onclick = timerToggle;
+    hostEl('hostTimerResetBtn').onclick = timerReset;
+    hostEl('hostTimerSelect').onchange = function(e){
+      settings.timerSeconds = parseInt(e.target.value, 10) || 30; saveState();
+      if(!timer.running) timerReset();
+    };
+    hostEl('hostTimerAutoToggle').onchange = function(e){ settings.timerAuto = e.target.checked; saveState(); };
+    hostEl('hostTimerBeepToggle').onchange = function(e){ settings.timerBeep = e.target.checked; saveState(); };
+    hostEl('hostTimerDisplayToggle').onchange = function(e){ settings.timerOnDisplay = e.target.checked; saveState(); broadcastDisplay(); };
     hostEl('hostOpenDisplayBtn').onclick = openDisplayWindow;
     hostEl('hostRefreshDevicesBtn').onclick = function(){ refreshDevices(); };
     hostEl('hostDeviceSelect').onchange = function(e){ playback.selectedDeviceId = e.target.value; };
@@ -2667,6 +2865,7 @@
       if(e.key === 'ArrowRight'){ e.preventDefault(); hostNext(); }
       else if(e.key === ' ' && tag !== 'button'){ e.preventDefault(); hostNext(); }
       else if(e.key === 'p' || e.key === 'P'){ togglePlayback(); }
+      else if(e.key === 't' || e.key === 'T'){ timerToggle(); }
       else if(e.key === 'r' || e.key === 'R'){ if(settings.hostHideAnswer && !revealed && currentTrack()){ revealed = true; renderHost(); } }
       else if(e.key === 'Escape'){ closeHost(); }
     });
@@ -2783,7 +2982,7 @@
 
   document.getElementById('resetAllBtn').onclick = function(){
     pool = [];
-    settings = { letters:"MUSIC", fields:{title:true,artist:true,album:false}, mode:"single", singleField:"title", freeSpace:true, freeText:"FREE SPACE", freeSpacePosition:"center", fontMode:"auto", fixedFontSize:12, qrUrl:"", qrCaption:"", hostPlayback:false, clipSeconds:0, hostOnlyCardSongs:true, fadeSeconds:0, autoAdvance:false, startMode:'start', winPattern:'line', roundName:'', hostHideAnswer:false, displayShowCurrent:false };
+    settings = { letters:"MUSIC", fields:{title:true,artist:true,album:false}, mode:"single", singleField:"title", freeSpace:true, freeText:"FREE SPACE", freeSpacePosition:"center", fontMode:"auto", fixedFontSize:12, qrUrl:"", qrCaption:"", hostPlayback:false, clipSeconds:0, hostOnlyCardSongs:true, fadeSeconds:0, autoAdvance:false, startMode:'start', winPattern:'line', roundName:'', hostHideAnswer:false, displayShowCurrent:false, timerSeconds:30, timerAuto:false, timerBeep:true, timerOnDisplay:true };
     game = { queue: [], called: [] };
     verifyShownFor = null;
     LOGO_DATA_URL = '';
