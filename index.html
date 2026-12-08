@@ -2719,8 +2719,18 @@
       var fading = fadeMs() > 0, base = baseVolume();
       return pickStart(cur, uri, forceRandom === true).then(function(startMs){
         if(seq !== playSeq) return null;
+        playback.lastStartMs = startMs;
         return (fading ? setVol(0) : Promise.resolve()).then(function(){
           return spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(dev), { uris: [uri], position_ms: startMs });
+        }).then(function(r){
+          // Some devices ignore position_ms on play; follow up with an explicit seek to be sure.
+          if(r && r.ok && startMs > 0){
+            setTimeout(function(){
+              if(seq !== playSeq) return;
+              spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/seek?position_ms=' + startMs + '&device_id=' + encodeURIComponent(dev)).catch(function(){});
+            }, 900);
+          }
+          return r;
         });
       }).then(function(res){
         if(!res) return;
@@ -2731,7 +2741,7 @@
         playback.playing = true;
         playback.loadedTrackId = cur.id;
         updatePlayButton();
-        setHostMsg('', '');
+        setHostMsg(playback.lastStartMs > 0 ? 'Started at ' + fmtClock(playback.lastStartMs) + ' into the song' : 'Started from the beginning', 'ok');
         startClip((settings.clipSeconds || 0) * 1000);
         prefetchNext();
       });
