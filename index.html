@@ -348,6 +348,7 @@
   .dv-label{ font-size:clamp(13px,1.4vw,20px); letter-spacing:0.14em; text-transform:uppercase; opacity:0.6; font-weight:700; }
   .dv-pattern{ font-size:clamp(20px,2.6vw,38px); font-weight:700; margin:8px 0 18px; }
   .dv-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; max-width:min(36vw,48vh); }
+  .dv-note{ font-size:clamp(12px,1.3vw,18px); opacity:0.6; margin-top:10px; }
   .dv-grid div{ aspect-ratio:1; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid var(--line-dark); }
   .dv-grid div.on{ background:var(--gold); border-color:var(--gold); }
   .dv-now{ background:var(--gold); color:var(--gold-ink); border-radius:20px; padding:3vh 2.4vw; }
@@ -721,6 +722,7 @@
       <div class="dv-label">Winning pattern</div>
       <div class="dv-pattern" id="dvPattern"></div>
       <div class="dv-grid" id="dvGrid"></div>
+      <div class="dv-note" id="dvGridNote"></div>
     </div>
     <div class="dv-songs">
       <div class="dv-now" id="dvNow"></div>
@@ -2512,7 +2514,7 @@
     var prev = game.called.slice(0, -1).reverse().slice(0, 12).map(trackById).filter(Boolean).map(function(t){ return { title: t.title, artist: t.artist }; });
     return {
       t: Date.now(), count: game.called.length, left: game.queue.length,
-      round: settings.roundName || '', pattern: p.name, patternDesc: p.desc, cells: p.cells || null,
+      round: settings.roundName || '', pattern: p.name, patternDesc: p.desc, cells: p.cells || null, lines: patternLines().map(function(L){ return L.idx; }),
       showCurrent: !!(settings.displayShowCurrent || revealed),
       current: cur ? { title: cur.title, artist: cur.artist } : null,
       previous: prev
@@ -2528,12 +2530,19 @@
     hostEl('dvRound').textContent = st.round || 'Music Bingo';
     hostEl('dvCount').textContent = st.count + ' song' + (st.count === 1 ? '' : 's') + ' played · ' + st.left + ' to go';
     hostEl('dvPattern').textContent = st.pattern + (st.patternDesc ? ' — ' + st.patternDesc : '');
-    var cells = st.cells, grid = '';
-    for(var i = 0; i < 25; i++){
-      var on = cells ? cells.indexOf(i) > -1 : false;
-      grid += '<div' + (on ? ' class="on"' : '') + '></div>';
+    var lines = st.lines && st.lines.length ? st.lines : (st.cells ? [st.cells] : []);
+    if(window.__dvTimer){ clearInterval(window.__dvTimer); window.__dvTimer = null; }
+    function drawGrid(idx){
+      var g = '';
+      for(var i = 0; i < 25; i++){ g += '<div' + (idx && idx.indexOf(i) > -1 ? ' class="on"' : '') + '></div>'; }
+      hostEl('dvGrid').innerHTML = g;
     }
-    hostEl('dvGrid').innerHTML = cells ? grid : '';
+    drawGrid(lines[0] || null);
+    if(lines.length > 1){
+      var li = 0;
+      window.__dvTimer = setInterval(function(){ li = (li + 1) % lines.length; drawGrid(lines[li]); }, 1100);
+    }
+    hostEl('dvGridNote').textContent = lines.length > 1 ? 'Any one of these wins (they take turns on screen)' : '';
     var now = hostEl('dvNow');
     if(!st.current){
       now.className = 'dv-now idle';
