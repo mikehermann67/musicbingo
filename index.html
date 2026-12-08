@@ -331,6 +331,15 @@
   .pe-grid div{ aspect-ratio:1; border-radius:6px; background:#14121a; border:1px solid var(--line-dark); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:10px; opacity:0.95; }
   .pe-grid div.on{ background:var(--gold); border-color:var(--gold); color:var(--gold-ink); }
   .pe-grid div.mid{ font-weight:700; }
+  .round-list{ list-style:none; margin:12px 0 0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  .round-item{ background:rgba(255,255,255,0.05); border:1px solid var(--line-dark); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .round-item.active{ border-color:var(--gold); background:rgba(232,185,78,0.1); }
+  .round-item .ri-name{ font-weight:700; color:#f4efe2; font-size:14px; overflow-wrap:anywhere; }
+  .round-item .ri-meta{ font-size:12px; color:rgba(244,239,226,0.55); margin-top:2px; }
+  .round-item .ri-actions{ display:flex; gap:6px; flex-wrap:wrap; }
+  .round-item .ri-actions button{ background:transparent; border:1px solid rgba(232,185,78,0.4); color:var(--gold); border-radius:6px; padding:5px 9px; font:600 12px 'Work Sans',sans-serif; cursor:pointer; }
+  .round-item .ri-actions button.danger{ border-color:rgba(255,77,109,0.5); color:#ff8f9e; margin-left:auto; }
+  .round-item .ri-actions button:disabled{ opacity:0.3; cursor:default; }
   .up-next{ padding:10px 16px; }
   .up-next ol{ margin:6px 0 0; padding-left:22px; font-size:15px; }
   .up-next li{ padding:2px 0; }
@@ -585,6 +594,23 @@
       <button class="btn secondary" id="resetAllBtn" type="button" style="margin-top:22px;">Reset saved data</button>
     </div>
 
+    <div class="panel">
+      <h2>4 &middot; Saved rounds</h2>
+      <p class="sub">Save each round's songs, cards and settings so you can print ahead and load any round later, here or from the host screen.</p>
+      <label class="field-label">Round name</label>
+      <input type="text" id="roundNameInput" placeholder="e.g. Round 1 - 80s Rock" maxlength="40">
+      <button class="btn ghost" id="saveRoundNewBtn" type="button">Save current as new round</button>
+      <button class="btn ghost" id="saveRoundUpdateBtn" type="button" style="display:none; margin-top:8px;">Update loaded round</button>
+      <div id="roundsMsg"></div>
+      <ul class="round-list" id="roundsList"></ul>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="btn secondary small" id="exportRoundsBtn" type="button">Export rounds file</button>
+        <button class="btn secondary small" id="importRoundsBtn" type="button">Import rounds file</button>
+        <input type="file" id="importRoundsInput" accept=".json,application/json" style="display:none;">
+      </div>
+      <p class="sub" style="margin-top:10px;">Saved rounds live in this browser. Export a file to back them up or move them to another computer. &ldquo;Reset saved data&rdquo; does not delete saved rounds.</p>
+    </div>
+
   </div>
 
   <!-- ================= MAIN ================= -->
@@ -686,6 +712,14 @@
 
       <div class="host-box">
         <h3>Round</h3>
+        <div id="hostRoundsWrap" style="display:none; margin-top:10px;">
+          <div class="host-small">Saved rounds:</div>
+          <div style="display:flex; gap:8px; margin-top:4px;">
+            <select id="hostRoundSelect" class="host-select" style="flex:1;"></select>
+            <button class="host-btn" id="hostLoadRoundBtn" type="button">Load</button>
+          </div>
+          <button class="host-btn" id="hostNextSavedBtn" type="button" style="margin-top:8px;">Load next saved round &#9654;</button>
+        </div>
         <div class="host-small" style="margin-top:10px;">Round name (shown on the projector display):</div>
         <input type="text" id="hostRoundName" class="host-select" placeholder="e.g. Round 2 &ndash; 80s Hits" style="margin-top:4px;">
         <div class="host-small" style="margin-top:12px;">Winning pattern:</div>
@@ -2261,16 +2295,7 @@
     reconcileGame();
     renderHost();
   }
-  function openHost(){
-    if(playablePool().length === 0){
-      var m = hostEl('checklistMsg');
-      if(m) m.innerHTML = '<div class="warn-text">Add some songs to the pool first.</div>';
-      return;
-    }
-    reconcileGame();
-    hostOpen = true;
-    hostEl('hostOverlay').classList.add('open');
-    document.body.style.overflow = 'hidden';
+  function syncHostControls(){
     hostEl('hostPlaybackToggle').checked = !!settings.hostPlayback;
     var clip = String(settings.clipSeconds || 0);
     hostEl('hostClipSelect').value = clip;
@@ -2293,6 +2318,19 @@
     hostEl('hostRoundName').value = settings.roundName || '';
     hostEl('hostHideAnswerToggle').checked = !!settings.hostHideAnswer;
     hostEl('hostDisplayCurrentToggle').checked = !!settings.displayShowCurrent;
+    renderHostRounds();
+  }
+  function openHost(){
+    if(playablePool().length === 0){
+      var m = hostEl('checklistMsg');
+      if(m) m.innerHTML = '<div class="warn-text">Add some songs to the pool first.</div>';
+      return;
+    }
+    reconcileGame();
+    hostOpen = true;
+    hostEl('hostOverlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    syncHostControls();
     renderHost();
     renderPlaybackStatus();
     updatePlayButton();
@@ -3205,6 +3243,230 @@
     });
   }
 
+  /* =====================================================================
+     SAVED ROUNDS: pool + cards + settings per round, stored in this browser, exportable
+     ===================================================================== */
+  var rounds = [];          // [{id, name, songs, cards, savedAt}] in play order
+  var activeRoundId = '';
+  var ROUND_SETTING_KEYS = ['letters','fields','mode','singleField','freeSpace','freeText','freeSpacePosition','fontMode','fixedFontSize','winPattern','roundName','clipSeconds','startMode','timerSeconds'];
+  function roundKey(id){ return 'mb_round_' + id; }
+  function findRound(id){ for(var i=0;i<rounds.length;i++){ if(rounds[i].id === id) return rounds[i]; } return null; }
+  function roundIndex(id){ for(var i=0;i<rounds.length;i++){ if(rounds[i].id === id) return i; } return -1; }
+  function saveRoundsIndex(){ kv.set('mb_rounds', JSON.stringify(rounds)); }
+  function roundsMsg(html, kind){
+    document.getElementById('roundsMsg').innerHTML = html ? '<div class="' + (kind === 'ok' ? 'ok-text' : 'warn-text') + '">' + html + '</div>' : '';
+  }
+  function syncInputsFromSettings(){
+    var $ = function(id){ return document.getElementById(id); };
+    $('lettersInput').value = settings.letters || 'MUSIC';
+    $('freeSpaceToggle').checked = !!settings.freeSpace;
+    $('freeSpaceText').value = settings.freeText || 'FREE SPACE';
+    if(settings.mode === 'mixed'){ $('modeMixed').checked = true; $('singleFieldWrap').style.display = 'none'; }
+    else { $('modeSingle').checked = true; $('singleFieldWrap').style.display = 'block'; }
+    if(settings.freeSpacePosition === 'random') $('freePosRandom').checked = true; else $('freePosCenter').checked = true;
+    $('freeSpacePositionWrap').style.display = settings.freeSpace ? 'block' : 'none';
+    if(settings.fontMode === 'fixed'){ $('fontModeFixed').checked = true; $('fixedFontWrap').style.display = 'block'; }
+    else { $('fontModeAuto').checked = true; $('fixedFontWrap').style.display = 'none'; }
+    $('fixedFontSlider').value = settings.fixedFontSize || 12;
+    $('fixedFontLabel').textContent = (settings.fixedFontSize || 12) + 'px';
+    $('qrUrlInput').value = settings.qrUrl || '';
+    $('qrCaptionInput').value = settings.qrCaption || '';
+    regenerateQr(settings.qrUrl || '');
+  }
+  function captureRound(name){
+    var s2 = {};
+    ROUND_SETTING_KEYS.forEach(function(k){ s2[k] = JSON.parse(JSON.stringify(settings[k] === undefined ? null : settings[k])); });
+    s2.roundName = name;
+    return {
+      v: 1, name: name,
+      category: document.getElementById('categoryInput').value,
+      pool: JSON.parse(JSON.stringify(pool)),
+      cards: serializeCards(),
+      settings: s2
+    };
+  }
+  function saveCurrentRound(asNew){
+    if(!hasCards()){ roundsMsg('Generate this round\'s cards first, then save.', 'warn'); return; }
+    if(!pool.length){ roundsMsg('The song pool is empty.', 'warn'); return; }
+    var existing = (!asNew && activeRoundId) ? findRound(activeRoundId) : null;
+    var typed = document.getElementById('roundNameInput').value.trim();
+    var name = typed || (existing ? existing.name : (document.getElementById('categoryInput').value.trim() || ('Round ' + (rounds.length + 1))));
+    var data = captureRound(name);
+    var id = existing ? existing.id : uid();
+    kv.set(roundKey(id), JSON.stringify(data)).then(function(){ return kv.get(roundKey(id)); }).then(function(v){
+      if(!v){ roundsMsg('Your browser couldn\'t store this round (storage may be full). Export your rounds, delete some and try again.', 'warn'); return; }
+      var meta = { id: id, name: name, songs: data.pool.length, cards: data.cards.length, savedAt: Date.now() };
+      if(existing){ rounds[roundIndex(id)] = meta; } else { rounds.push(meta); }
+      activeRoundId = id;
+      kv.set('mb_active_round', id);
+      settings.roundName = name; saveState();
+      saveRoundsIndex();
+      document.getElementById('roundNameInput').value = name;
+      renderRoundsList(); renderHostRounds();
+      roundsMsg((existing ? 'Updated ' : 'Saved ') + '&ldquo;' + escapeHtml(name) + '&rdquo;: ' + meta.songs + ' songs, ' + meta.cards + ' cards.', 'ok');
+    });
+  }
+  function loadRound(id){
+    return kv.get(roundKey(id)).then(function(v){
+      var data; try{ data = JSON.parse(v); }catch(e){ data = null; }
+      if(!data || !data.pool || !data.cards){ roundsMsg('Couldn\'t read that saved round.', 'warn'); return false; }
+      if(playback.playing) pausePlayback(false);
+      pool = data.pool;
+      Object.keys(data.settings || {}).forEach(function(k){ if(data.settings[k] !== null) settings[k] = data.settings[k]; });
+      document.getElementById('categoryInput').value = data.category || '';
+      var grid = document.getElementById('cardsGrid');
+      grid.innerHTML = '';
+      data.cards.forEach(function(c){ grid.appendChild(renderCard(c.num, c.cells)); });
+      syncInputsFromSettings();
+      renderPool();
+      applyFontToAllCards();
+      if(document.fonts && document.fonts.ready){ document.fonts.ready.then(applyFontToAllCards); }
+      showCardUi(data.cards.length, ' &middot; round: ' + escapeHtml(data.name || ''));
+      var nextRound = (game.round || 1) + (game.called.length ? 1 : 0);
+      game = { queue: [], called: [], history: [], round: nextRound };
+      revealed = false; verifyShownFor = null;
+      hostEl('verifyResult').innerHTML = '';
+      timerReset();
+      playback.loadedTrackId = '';
+      activeRoundId = id;
+      document.getElementById('roundNameInput').value = data.name || '';
+      kv.set('mb_active_round', id);
+      saveState(); saveCardsSoon();
+      reconcileGame();
+      if(hostOpen){ syncHostControls(); renderHost(); setHostMsg('', ''); }
+      renderRoundsList();
+      roundsMsg('Loaded &ldquo;' + escapeHtml(data.name || '') + '&rdquo;.', 'ok');
+      broadcastDisplay();
+      return true;
+    });
+  }
+  function deleteRound(id){
+    kv.del(roundKey(id));
+    var i = roundIndex(id); if(i > -1) rounds.splice(i, 1);
+    if(activeRoundId === id){ activeRoundId = ''; kv.del('mb_active_round'); }
+    saveRoundsIndex(); renderRoundsList(); renderHostRounds();
+    roundsMsg('Round deleted.', 'ok');
+  }
+  function moveRound(i, d){
+    var j = i + d; if(j < 0 || j >= rounds.length) return;
+    var t = rounds[i]; rounds[i] = rounds[j]; rounds[j] = t;
+    saveRoundsIndex(); renderRoundsList(); renderHostRounds();
+  }
+  function renderRoundsList(){
+    var ul = document.getElementById('roundsList');
+    ul.innerHTML = '';
+    var upd = document.getElementById('saveRoundUpdateBtn');
+    var act = findRound(activeRoundId);
+    upd.style.display = act ? 'block' : 'none';
+    if(act) upd.textContent = 'Update “' + act.name + '” with current songs & cards';
+    rounds.forEach(function(r, i){
+      var li = document.createElement('li');
+      li.className = 'round-item' + (r.id === activeRoundId ? ' active' : '');
+      li.innerHTML = '<div><div class="ri-name">' + (i + 1) + '. ' + escapeHtml(r.name) + (r.id === activeRoundId ? ' (loaded)' : '') + '</div><div class="ri-meta">' + r.songs + ' songs &middot; ' + r.cards + ' cards</div></div>' +
+        '<div class="ri-actions"><button type="button" data-a="up"' + (i === 0 ? ' disabled' : '') + ' title="Move earlier">&uarr;</button>' +
+        '<button type="button" data-a="down"' + (i === rounds.length - 1 ? ' disabled' : '') + ' title="Move later">&darr;</button>' +
+        '<button type="button" data-a="load">Load</button><button type="button" class="danger" data-a="del">Delete</button></div>';
+      li.querySelector('[data-a="up"]').onclick = function(){ moveRound(i, -1); };
+      li.querySelector('[data-a="down"]').onclick = function(){ moveRound(i, 1); };
+      li.querySelector('[data-a="load"]').onclick = function(){ loadRound(r.id); };
+      var del = li.querySelector('[data-a="del"]'), t = null;
+      del.onclick = function(){
+        if(!del.dataset.armed){
+          del.dataset.armed = '1'; del.textContent = 'Sure?';
+          t = setTimeout(function(){ delete del.dataset.armed; del.textContent = 'Delete'; }, 3000);
+        } else { clearTimeout(t); deleteRound(r.id); }
+      };
+      ul.appendChild(li);
+    });
+  }
+  function renderHostRounds(){
+    var wrap = hostEl('hostRoundsWrap');
+    if(!wrap) return;
+    wrap.style.display = rounds.length ? 'block' : 'none';
+    var sel = hostEl('hostRoundSelect');
+    sel.innerHTML = rounds.map(function(r, i){ return '<option value="' + r.id + '">' + (i + 1) + '. ' + escapeHtml(r.name) + '</option>'; }).join('');
+    if(findRound(activeRoundId)) sel.value = activeRoundId;
+    var idx = roundIndex(activeRoundId);
+    var nb = hostEl('hostNextSavedBtn');
+    nb.disabled = rounds.length === 0 || idx >= rounds.length - 1;
+    nb.textContent = (idx >= rounds.length - 1 && idx > -1) ? 'That is the last saved round' : 'Load next saved round ▶';
+  }
+  function armedAction(btn, fn){
+    if(game.called.length > 0 && !btn.dataset.armed){
+      btn.dataset.armed = '1'; btn.dataset.orig = btn.textContent;
+      btn.textContent = 'Click again to switch rounds';
+      setTimeout(function(){ if(btn.dataset.armed){ delete btn.dataset.armed; btn.textContent = btn.dataset.orig; } }, 3500);
+      return;
+    }
+    if(btn.dataset.armed){ delete btn.dataset.armed; btn.textContent = btn.dataset.orig; }
+    fn();
+  }
+  function exportRounds(){
+    if(!rounds.length){ roundsMsg('No saved rounds to export yet.', 'warn'); return; }
+    Promise.all(rounds.map(function(r){
+      return kv.get(roundKey(r.id)).then(function(v){ var d = null; try{ d = JSON.parse(v); }catch(e){} return { id: r.id, name: r.name, savedAt: r.savedAt, data: d }; });
+    })).then(function(list){
+      var payload = { app: 'music-bingo', v: 1, exportedAt: new Date().toISOString(), customPatterns: settings.customPatterns || [], rounds: list.filter(function(x){ return x.data; }) };
+      var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'music-bingo-rounds-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
+      roundsMsg('Exported ' + payload.rounds.length + ' round' + (payload.rounds.length === 1 ? '' : 's') + '.', 'ok');
+    });
+  }
+  function importRounds(file){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var payload; try{ payload = JSON.parse(fr.result); }catch(e){ payload = null; }
+      if(!payload || payload.app !== 'music-bingo' || !payload.rounds){ roundsMsg('That doesn\'t look like a Music Bingo rounds file.', 'warn'); return; }
+      (payload.customPatterns || []).forEach(function(c){
+        settings.customPatterns = settings.customPatterns || [];
+        if(!settings.customPatterns.some(function(x){ return x.id === c.id; })) settings.customPatterns.push(c);
+      });
+      var added = 0, chain = Promise.resolve();
+      payload.rounds.forEach(function(r){
+        if(!r || !r.data || !r.data.pool || !r.data.cards) return;
+        chain = chain.then(function(){
+          var id = findRound(r.id) ? uid() : (r.id || uid());
+          return kv.set(roundKey(id), JSON.stringify(r.data)).then(function(){
+            rounds.push({ id: id, name: r.name || r.data.name || 'Imported round', songs: r.data.pool.length, cards: r.data.cards.length, savedAt: r.savedAt || Date.now() });
+            added++;
+          });
+        });
+      });
+      chain.then(function(){
+        saveRoundsIndex(); saveState(); renderRoundsList(); renderHostRounds(); renderPatternSelect();
+        roundsMsg('Imported ' + added + ' round' + (added === 1 ? '' : 's') + '.', added ? 'ok' : 'warn');
+      });
+    };
+    fr.readAsText(file);
+  }
+  function initRounds(){
+    document.getElementById('saveRoundNewBtn').onclick = function(){ saveCurrentRound(true); };
+    document.getElementById('saveRoundUpdateBtn').onclick = function(){ saveCurrentRound(false); };
+    document.getElementById('exportRoundsBtn').onclick = exportRounds;
+    document.getElementById('importRoundsBtn').onclick = function(){ document.getElementById('importRoundsInput').click(); };
+    document.getElementById('importRoundsInput').onchange = function(e){ if(e.target.files[0]) importRounds(e.target.files[0]); e.target.value = ''; };
+    hostEl('hostLoadRoundBtn').onclick = function(){
+      var id = hostEl('hostRoundSelect').value; if(!id) return;
+      armedAction(hostEl('hostLoadRoundBtn'), function(){ loadRound(id); });
+    };
+    hostEl('hostNextSavedBtn').onclick = function(){
+      var idx = roundIndex(activeRoundId), nxt = rounds[idx + 1];
+      if(!nxt) return;
+      armedAction(hostEl('hostNextSavedBtn'), function(){ loadRound(nxt.id); });
+    };
+    return Promise.all([kv.get('mb_rounds'), kv.get('mb_active_round')]).then(function(r){
+      try{ rounds = r[0] ? JSON.parse(r[0]) : []; }catch(e){ rounds = []; }
+      if(!Array.isArray(rounds)) rounds = [];
+      activeRoundId = r[1] || '';
+      if(!findRound(activeRoundId)) activeRoundId = '';
+      renderRoundsList(); renderHostRounds();
+    });
+  }
+
   /* ---------------- wiring ---------------- */
   document.querySelectorAll('.tab-btn').forEach(function(btn){
     btn.onclick = function(){
@@ -3358,27 +3620,14 @@
     }
   });
   initHostMode();
+  initRounds();
   if(/[?&]display=1/.test(window.location.search)){ initDisplayMode(); }
   var authDone = handleAuthCallback().then(function(){
     return updateConnectUi();
   }).catch(function(){});
 
   loadState(function(){
-    document.getElementById('lettersInput').value = settings.letters || 'MUSIC';
-    document.getElementById('freeSpaceToggle').checked = !!settings.freeSpace;
-    document.getElementById('freeSpaceText').value = settings.freeText || 'FREE SPACE';
-    if(settings.mode==='mixed'){ document.getElementById('modeMixed').checked = true; document.getElementById('singleFieldWrap').style.display='none'; }
-    if(settings.freeSpacePosition==='random'){ document.getElementById('freePosRandom').checked = true; }
-    document.getElementById('freeSpacePositionWrap').style.display = settings.freeSpace ? 'block' : 'none';
-    if(settings.fontMode === 'fixed'){
-      document.getElementById('fontModeFixed').checked = true;
-      document.getElementById('fixedFontWrap').style.display = 'block';
-    }
-    document.getElementById('fixedFontSlider').value = settings.fixedFontSize || 12;
-    document.getElementById('fixedFontLabel').textContent = (settings.fixedFontSize || 12) + 'px';
-    document.getElementById('qrUrlInput').value = settings.qrUrl || '';
-    document.getElementById('qrCaptionInput').value = settings.qrCaption || '';
-    regenerateQr(settings.qrUrl || '');
+    syncInputsFromSettings();
     dedupePool();
     renderPool();
     restoreCards().catch(function(){}).then(function(){
