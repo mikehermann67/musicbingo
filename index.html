@@ -326,6 +326,11 @@
   .timer-clock.warn{ color:#ff8f9e; }
   .timer-clock.done{ color:var(--pink); animation:timerflash 0.6s steps(2) infinite; }
   @keyframes timerflash{ 50%{ opacity:0.25; } }
+  .pattern-editor{ margin-top:12px; padding:12px; border:1px dashed rgba(232,185,78,0.4); border-radius:10px; }
+  .pe-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:5px; max-width:260px; margin-top:6px; }
+  .pe-grid div{ aspect-ratio:1; border-radius:6px; background:#14121a; border:1px solid var(--line-dark); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:10px; opacity:0.95; }
+  .pe-grid div.on{ background:var(--gold); border-color:var(--gold); color:var(--gold-ink); }
+  .pe-grid div.mid{ font-weight:700; }
   .up-next{ padding:10px 16px; }
   .up-next ol{ margin:6px 0 0; padding-left:22px; font-size:15px; }
   .up-next li{ padding:2px 0; }
@@ -362,6 +367,14 @@
   .dv-timer{ font-family:'Anton',sans-serif; font-size:clamp(60px,12vw,170px); line-height:1; color:var(--gold); margin-top:2vh; text-align:center; }
   .dv-timer.warn{ color:#ff8f9e; }
   .dv-timer.done{ color:var(--pink); animation:timerflash 0.6s steps(2) infinite; }
+  .dv-celebrate{ display:none; position:fixed; inset:0; z-index:3000; background:rgba(10,8,16,0.84); align-items:center; justify-content:center; text-align:center; }
+  .dv-celebrate.show{ display:flex; animation:celfade 0.35s ease-out; }
+  @keyframes celfade{ from{ opacity:0; } to{ opacity:1; } }
+  .dv-celebrate canvas{ position:absolute; inset:0; width:100%; height:100%; }
+  .dv-cel-text{ position:relative; padding:0 4vw; }
+  .dv-cel-title{ font-family:'Anton',sans-serif; font-size:clamp(44px,8vw,150px); line-height:1.05; color:var(--gold); text-transform:uppercase; text-shadow:0 0 30px rgba(232,185,78,0.65), 0 6px 0 rgba(0,0,0,0.5); animation:celpulse 0.9s ease-in-out infinite alternate; }
+  .dv-cel-card{ font-size:clamp(24px,4vw,64px); font-weight:700; margin-top:2vh; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,0.6); }
+  @keyframes celpulse{ from{ transform:scale(1); } to{ transform:scale(1.06); } }
   .dv-note{ font-size:clamp(12px,1.3vw,18px); opacity:0.6; margin-top:10px; }
   .dv-grid div{ aspect-ratio:1; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid var(--line-dark); }
   .dv-grid div.on{ background:var(--gold); border-color:var(--gold); }
@@ -619,6 +632,7 @@
     <h2>Host game</h2>
     <span class="host-progress" id="hostProgress"></span>
     <div class="host-top-actions">
+      <button class="host-btn" id="hostNextRoundBtn" type="button">Start next round</button>
       <button class="host-btn" id="hostNewGameBtn" type="button">New game</button>
       <button class="host-btn" id="hostCloseBtn" type="button">Close</button>
     </div>
@@ -675,15 +689,35 @@
         <div class="host-small" style="margin-top:10px;">Round name (shown on the projector display):</div>
         <input type="text" id="hostRoundName" class="host-select" placeholder="e.g. Round 2 &ndash; 80s Hits" style="margin-top:4px;">
         <div class="host-small" style="margin-top:12px;">Winning pattern:</div>
-        <select id="hostPatternSelect" class="host-select" style="margin-top:4px;"></select>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <select id="hostPatternSelect" class="host-select" style="flex:1;"></select>
+          <button class="host-btn" id="hostPatternEditBtn" type="button" style="display:none;">Edit</button>
+        </div>
+        <div id="patternEditor" class="pattern-editor" style="display:none;">
+          <div class="host-small">Pattern name:</div>
+          <input type="text" id="patternNameInput" class="host-select" placeholder="e.g. Letter L" style="margin-top:4px;">
+          <div class="host-small" style="margin-top:10px;">Tap squares to build the pattern (free squares always count as called):</div>
+          <div class="pe-grid" id="patternEditGrid"></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button class="host-btn" id="patternSaveBtn" type="button">Save pattern</button>
+            <button class="host-btn" id="patternClearBtn" type="button">Clear</button>
+            <button class="host-btn" id="patternCancelBtn" type="button">Cancel</button>
+            <button class="host-btn" id="patternDeleteBtn" type="button" style="display:none; margin-left:auto;">Delete</button>
+          </div>
+          <div id="patternEditMsg"></div>
+        </div>
         <div class="host-small" style="margin-top:12px;">Difficulty preset (sets clip length and start point):</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
           <button class="host-btn" type="button" data-preset="easy">Easy &middot; 45s from start</button>
           <button class="host-btn" type="button" data-preset="standard">Standard &middot; 30s random</button>
           <button class="host-btn" type="button" data-preset="lightning">Lightning &middot; 10s random</button>
         </div>
-        <label class="host-check" style="margin-top:12px;"><input type="checkbox" id="hostHideAnswerToggle"> Hide the title and artist on my screen until I click Reveal</label>
+        <label class="host-check" style="margin-top:12px;"><input type="checkbox" id="hostNoRepeatToggle"> Never repeat a song from an earlier round tonight</label>
+        <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostHideAnswerToggle"> Hide the title and artist on my screen until I click Reveal</label>
         <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostDisplayCurrentToggle"> Show the current song on the projector display</label>
+        <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostCelebrateToggle"> Confetti &amp; fireworks on the projector when a checked card wins</label>
+        <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostCelebrateSoundToggle"> Include fireworks, fanfare and applause sounds</label>
+        <button class="host-btn" id="hostTestCelebrateBtn" type="button" style="margin-top:8px;">&#127878; Test celebration</button>
         <button class="host-btn" id="hostOpenDisplayBtn" type="button" style="margin-top:12px;">&#128250; Open projector display</button>
         <div class="host-small" style="margin-top:6px;">Opens a second window for a TV or projector. Drag it to that screen and click it to go fullscreen.</div>
       </div>
@@ -776,7 +810,14 @@
       <ul class="dv-list" id="dvList"></ul>
     </div>
   </div>
-  <div class="dv-hint" id="dvHint">Click anywhere for fullscreen</div>
+  <div class="dv-celebrate" id="dvCelebrate">
+    <canvas id="dvFx"></canvas>
+    <div class="dv-cel-text">
+      <div class="dv-cel-title">We have a Bingo, Baby!</div>
+      <div class="dv-cel-card" id="dvCelebrateCard"></div>
+    </div>
+  </div>
+  <div class="dv-hint" id="dvHint">Click once for fullscreen and fireworks sound</div>
 </div>
 
 <script>
@@ -822,7 +863,11 @@
     timerSeconds: 30,
     timerAuto: false,
     timerBeep: true,
-    timerOnDisplay: true
+    timerOnDisplay: true,
+    customPatterns: [],
+    noRepeatNight: true,
+    celebrate: true,
+    celebrateSound: true
   };
   var numCardsToMake = 4;
   var pendingParse = null; // holds parsed rows awaiting column mapping
@@ -865,7 +910,7 @@
   function loadState(cb){
     var remaining = 5;
     function done(){ remaining--; if(remaining<=0) cb(); }
-    kv.get('mb_game').then(function(v){ if(v){ try{ var g = JSON.parse(v); if(g && g.queue && g.called){ game = g; } }catch(e){} } }).then(done);
+    kv.get('mb_game').then(function(v){ if(v){ try{ var g = JSON.parse(v); if(g && g.queue && g.called){ g.history = g.history || []; g.round = g.round || 1; game = g; } }catch(e){} } }).then(done);
     kv.get('mb_pool').then(function(v){ if(v){ try{ pool = JSON.parse(v); }catch(e){} } }).then(done);
     kv.get('mb_settings').then(function(v){ if(v){ try{ settings = Object.assign(settings, JSON.parse(v)); }catch(e){} } }).then(done);
     kv.get('mb_eventname').then(function(v){ if(v){ document.getElementById('eventNameInput').value = v; } }).then(done);
@@ -1855,7 +1900,7 @@
   /* =====================================================================
      HOST MODE: shuffled caller, called list, card checker, optional Spotify playback
      ===================================================================== */
-  var game = { queue: [], called: [] };
+  var game = { queue: [], called: [], history: [], round: 1 };
   var hostOpen = false;
   var verifyShownFor = null;
   var revealed = false;
@@ -1891,23 +1936,35 @@
     return list;
   }
   // keep the saved game consistent with the current song pool / cards
+  function songKey(t){ return normKey(t.title) + '|' + normKey(t.artist); }
   function reconcileGame(){
+    game.history = game.history || [];
+    game.round = game.round || 1;
     var valid = {};
     pool.forEach(function(t){ valid[t.id] = true; });
-    var eligible = eligibleTracks();
-    var eligibleIds = {};
-    eligible.forEach(function(t){ eligibleIds[t.id] = true; });
-    var calledSet = {};
+    game.history = game.history.filter(function(id){ return valid[id]; });
+    var calledSet = {}, blockedKeys = {};
     game.called = game.called.filter(function(id){
       if(!valid[id] || calledSet[id]) return false;
       calledSet[id] = true; return true;
     });
+    game.called.forEach(function(id){ var t = trackById(id); if(t) blockedKeys[songKey(t)] = true; });
+    if(settings.noRepeatNight){
+      game.history.forEach(function(id){ var t = trackById(id); calledSet[id] = true; if(t) blockedKeys[songKey(t)] = true; });
+    }
+    var eligibleIds = {}, keyTaken = {};
+    eligibleTracks().forEach(function(t){
+      if(calledSet[t.id]) return;
+      var k = songKey(t);
+      if(blockedKeys[k] || keyTaken[k]) return;
+      keyTaken[k] = true; eligibleIds[t.id] = true;
+    });
     var seen = {};
     game.queue = game.queue.filter(function(id){
-      if(!eligibleIds[id] || calledSet[id] || seen[id]) return false;
+      if(!eligibleIds[id] || seen[id]) return false;
       seen[id] = true; return true;
     });
-    var fresh = eligible.filter(function(t){ return !calledSet[t.id] && !seen[t.id]; }).map(function(t){ return t.id; });
+    var fresh = Object.keys(eligibleIds).filter(function(id){ return !seen[id]; });
     game.queue = game.queue.concat(shuffle(fresh));
     saveGame();
   }
@@ -1949,13 +2006,88 @@
     frame:    { name:'Picture frame',     desc:'Every square around the outside edge', cells:[0,1,2,3,4,5,9,10,14,15,19,20,21,22,23,24] },
     blackout: { name:'Blackout',          desc:'Every square on the card',    cells:(function(){ var a=[]; for(var i=0;i<25;i++) a.push(i); return a; })() }
   };
-  function currentPattern(){ return PATTERNS[settings.winPattern] || PATTERNS.line; }
+  function customPatternById(id){
+    var list = settings.customPatterns || [];
+    for(var i=0;i<list.length;i++){ if(list[i].id === id) return list[i]; }
+    return null;
+  }
+  function currentPattern(){
+    var wp = settings.winPattern || 'line';
+    if(wp.indexOf('c:') === 0){
+      var c = customPatternById(wp.slice(2));
+      if(c && c.cells && c.cells.length) return { name: c.name, desc: c.cells.length + ' squares', cells: c.cells.slice() };
+      return PATTERNS.line;
+    }
+    return PATTERNS[wp] || PATTERNS.line;
+  }
+  function renderPatternSelect(){
+    var sel = hostEl('hostPatternSelect');
+    var html = Object.keys(PATTERNS).map(function(k){ return '<option value="'+k+'">'+PATTERNS[k].name+' \u2013 '+PATTERNS[k].desc+'</option>'; }).join('');
+    (settings.customPatterns || []).forEach(function(c){
+      html += '<option value="c:'+c.id+'">\u2605 '+escapeHtml(c.name)+' \u2013 '+c.cells.length+' squares</option>';
+    });
+    html += '<option value="__new">+ Create custom pattern\u2026</option>';
+    sel.innerHTML = html;
+    var want = settings.winPattern || 'line';
+    sel.value = want;
+    if(sel.value !== want){ settings.winPattern = 'line'; sel.value = 'line'; }
+    hostEl('hostPatternEditBtn').style.display = (settings.winPattern || '').indexOf('c:') === 0 ? 'inline-block' : 'none';
+  }
+  var peState = { id: null, cells: {} };
+  function drawPatternEditor(){
+    var g = '';
+    for(var i=0;i<25;i++){
+      g += '<div data-i="'+i+'" class="'+(peState.cells[i] ? 'on' : '')+(i===12 ? ' mid' : '')+'">'+''+'</div>';
+    }
+    hostEl('patternEditGrid').innerHTML = g;
+    hostEl('patternEditGrid').querySelectorAll('div').forEach(function(d){
+      d.onclick = function(){
+        var i = parseInt(d.getAttribute('data-i'), 10);
+        if(peState.cells[i]) delete peState.cells[i]; else peState.cells[i] = true;
+        d.classList.toggle('on');
+      };
+    });
+  }
+  function openPatternEditor(id){
+    var c = id ? customPatternById(id) : null;
+    peState = { id: c ? c.id : null, cells: {} };
+    if(c) c.cells.forEach(function(i){ peState.cells[i] = true; });
+    hostEl('patternNameInput').value = c ? c.name : '';
+    hostEl('patternDeleteBtn').style.display = c ? 'inline-block' : 'none';
+    hostEl('patternEditMsg').innerHTML = '';
+    drawPatternEditor();
+    hostEl('patternEditor').style.display = 'block';
+  }
+  function closePatternEditor(){ hostEl('patternEditor').style.display = 'none'; renderPatternSelect(); }
+  function savePattern(){
+    var cells = Object.keys(peState.cells).map(Number).sort(function(a,b){ return a-b; });
+    if(!cells.length){ hostEl('patternEditMsg').innerHTML = '<div class="warn-text">Tap at least one square.</div>'; return; }
+    var list = settings.customPatterns = settings.customPatterns || [];
+    var name = hostEl('patternNameInput').value.trim() || ('Custom pattern ' + (list.length + (peState.id ? 0 : 1)));
+    var c = peState.id ? customPatternById(peState.id) : null;
+    if(c){ c.name = name; c.cells = cells; }
+    else { c = { id: uid(), name: name, cells: cells }; list.push(c); }
+    settings.winPattern = 'c:' + c.id;
+    saveState();
+    hostEl('patternEditor').style.display = 'none';
+    renderPatternSelect();
+    renderHost();
+  }
+  function deletePattern(){
+    if(!peState.id) return;
+    settings.customPatterns = (settings.customPatterns || []).filter(function(c){ return c.id !== peState.id; });
+    if(settings.winPattern === 'c:' + peState.id) settings.winPattern = 'line';
+    saveState();
+    hostEl('patternEditor').style.display = 'none';
+    renderPatternSelect();
+    renderHost();
+  }
   function patternLines(){
     var p = currentPattern();
     if(p.cells) return [{ name:p.name, idx:p.cells }];
     return BINGO_LINES.filter(p.test);
   }
-  function verifyCard(num){
+  function verifyCard(num, celebrate){
     var out = hostEl('verifyResult');
     var cards = document.querySelectorAll('.bingo-card');
     if(!cards.length){
@@ -1986,11 +2118,12 @@
       if(missing === 0){ winLines.push(L.name); L.idx.forEach(function(i){ winIdx[i] = true; }); }
       else if(missing < best){ best = missing; }
     });
+    if(celebrate && winLines.length && settings.celebrate) sendCelebration(num);
     var calledCount = states.filter(function(s){ return s.called && !s.free; }).length;
     var total = states.filter(function(s){ return !s.free; }).length;
     var head = winLines.length
       ? '<div class="verify-win">BINGO! &mdash; '+winLines.join(', ')+'</div>'
-      : '<div class="verify-no">Not a winner yet for '+escapeHtml(currentPattern().name.toLowerCase())+' &mdash; closest is '+best+' square'+(best===1?'':'s')+' away.</div>';
+      : '<div class="verify-no">Not a winner yet for '+escapeHtml(currentPattern().name)+' &mdash; closest is '+best+' square'+(best===1?'':'s')+' away.</div>';
     var grid = states.map(function(s, i){
       var cls = 'vc-cell' + (s.free ? ' free' : '') + (s.called && !s.free ? ' called' : '') + (winIdx[i] ? ' win' : '');
       var txt = s.text.length > 34 ? s.text.slice(0, 33) + '…' : s.text;
@@ -2002,7 +2135,7 @@
   /* ---- host screen rendering ---- */
   function renderHost(){
     var cur = currentTrack();
-    hostEl('hostProgress').textContent = game.called.length + ' called · ' + game.queue.length + ' left';
+    hostEl('hostProgress').textContent = 'Round ' + (game.round || 1) + ' \u00b7 ' + game.called.length + ' called \u00b7 ' + game.queue.length + ' left' + ((game.history && game.history.length && settings.noRepeatNight) ? ' \u00b7 ' + game.history.length + ' played in earlier rounds' : '');
     var nowCard = hostEl('nowCard');
     if(cur){
       nowCard.classList.remove('idle');
@@ -2083,6 +2216,24 @@
     saveGame();
     renderHost();
   }
+  function hostNextRound(){
+    if(playback.playing) pausePlayback(false);
+    game.history = (game.history || []).concat(game.called);
+    game.called = [];
+    game.queue = [];
+    game.round = (game.round || 1) + 1;
+    revealed = false;
+    timerReset();
+    playback.loadedTrackId = '';
+    verifyShownFor = null;
+    hostEl('verifyResult').innerHTML = '';
+    setHostMsg('', '');
+    reconcileGame();
+    renderHost();
+    if(game.queue.length === 0){
+      setHostMsg('No songs are left that haven\'t already been played tonight. Add more songs, or untick &ldquo;Never repeat a song from an earlier round&rdquo;.', 'warn');
+    }
+  }
   var newGameArmed = false, newGameTimer = null;
   function resetNewGameBtn(){
     newGameArmed = false;
@@ -2102,7 +2253,7 @@
     clearTimeout(newGameTimer);
     resetNewGameBtn();
     if(playback.playing) pausePlayback(false);
-    game = { queue: [], called: [] };
+    game = { queue: [], called: [], history: [], round: 1 };
     revealed = false;
     timerReset();
     playback.loadedTrackId = '';
@@ -2132,10 +2283,13 @@
     hostEl('hostTimerSelect').value = String(settings.timerSeconds || 30);
     if(!hostEl('hostTimerSelect').value) hostEl('hostTimerSelect').value = '30';
     hostEl('hostTimerAutoToggle').checked = !!settings.timerAuto;
+    hostEl('hostNoRepeatToggle').checked = !!settings.noRepeatNight;
+    hostEl('hostCelebrateToggle').checked = !!settings.celebrate;
+    hostEl('hostCelebrateSoundToggle').checked = settings.celebrateSound !== false;
     hostEl('hostTimerBeepToggle').checked = !!settings.timerBeep;
     hostEl('hostTimerDisplayToggle').checked = !!settings.timerOnDisplay;
     if(!timer.total) timerReset(); else renderTimer();
-    hostEl('hostPatternSelect').value = settings.winPattern || 'line';
+    renderPatternSelect();
     hostEl('hostRoundName').value = settings.roundName || '';
     hostEl('hostHideAnswerToggle').checked = !!settings.hostHideAnswer;
     hostEl('hostDisplayCurrentToggle').checked = !!settings.displayShowCurrent;
@@ -2692,6 +2846,164 @@
     extendNote(a || b ? '+' + sec + 's added' : 'Nothing running to extend');
   }
 
+  /* ---- celebration sounds (synthesized, no audio files) ---- */
+  var sfx = { ctx: null, master: null, noise: null, on: false };
+  function sfxInit(){
+    try{
+      if(!sfx.ctx){
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return;
+        sfx.ctx = new AC();
+        var comp = sfx.ctx.createDynamicsCompressor();
+        sfx.master = sfx.ctx.createGain(); sfx.master.gain.value = 0.7;
+        sfx.master.connect(comp); comp.connect(sfx.ctx.destination);
+        var len = sfx.ctx.sampleRate, buf = sfx.ctx.createBuffer(1, len, sfx.ctx.sampleRate), d = buf.getChannelData(0);
+        for(var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        sfx.noise = buf;
+      }
+      if(sfx.ctx.state === 'suspended') sfx.ctx.resume();
+    }catch(e){}
+  }
+  function sfxReady(){ return sfx.on && sfx.ctx && sfx.ctx.state === 'running'; }
+  function sfxNoise(t, dur, type, f0, f1, gain, offset){
+    var c = sfx.ctx, src = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = sfx.noise; fl.type = type;
+    fl.frequency.setValueAtTime(f0, t);
+    if(f1 && f1 !== f0) fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(fl); fl.connect(g); g.connect(sfx.master);
+    src.start(t, offset || 0); src.stop(t + dur + 0.05);
+  }
+  function sfxTone(t, dur, type, f0, f1, gain, lp){
+    var c = sfx.ctx, o = c.createOscillator(), g = c.createGain(), dest = g;
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if(f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g);
+    if(lp){ var fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; g.connect(fl); dest = fl; }
+    dest.connect(sfx.master);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function sfxLaunch(){
+    if(!sfxReady()) return;
+    var t = sfx.ctx.currentTime;
+    sfxTone(t, 0.55, 'sine', 380, 1500, 0.05);
+    sfxNoise(t, 0.5, 'bandpass', 1200, 3000, 0.04);
+  }
+  function sfxBoom(){
+    if(!sfxReady()) return;
+    var t = sfx.ctx.currentTime;
+    sfxNoise(t, 0.8, 'lowpass', 1400, 120, 0.9, Math.random() * 0.2);
+    sfxTone(t, 0.45, 'sine', 130, 40, 0.9);
+    for(var i = 0; i < 9; i++) sfxNoise(t + 0.12 + Math.random() * 0.8, 0.04, 'highpass', 3000 + Math.random() * 2500, 3000, 0.22, Math.random() * 0.5);
+  }
+  function sfxFanfare(){
+    if(!sfxReady()) return;
+    var t = sfx.ctx.currentTime + 0.05;
+    [523.25, 659.25, 783.99].forEach(function(f){ sfxTone(t, 0.45, 'sawtooth', f, f, 0.07, 1800); });
+    [1046.5, 783.99, 659.25, 1318.5].forEach(function(f){ sfxTone(t + 0.28, 1.5, 'sawtooth', f, f, 0.07, 2200); });
+  }
+  function sfxApplause(){
+    if(!sfxReady()) return;
+    var t0 = sfx.ctx.currentTime + 0.4, span = 4.2;
+    for(var i = 0; i < 230; i++){
+      var u = Math.random(), env = Math.sin(Math.PI * Math.min(1, u * 1.15));
+      sfxNoise(t0 + u * span, 0.045, 'bandpass', 1500 + Math.random() * 2500, 0, 0.05 + env * 0.2, Math.random() * 0.6);
+    }
+  }
+
+  /* ---- winner celebration ---- */
+  var EVENT_KEY = 'mb_display_event';
+  function sendCelebration(card){
+    var ev = { event: 'celebrate', card: card, t: Date.now(), sound: settings.celebrateSound !== false };
+    try{ localStorage.setItem(EVENT_KEY, JSON.stringify(ev)); }catch(e){}
+    try{ if(displayChannel) displayChannel.postMessage(ev); }catch(e){}
+  }
+  var fx = { raf: 0, parts: [], rockets: [], t0: 0, last: 0, nextRocket: 0, canvas: null, ctx: null, w: 0, h: 0 };
+  var celebTimer = null, lastEventT = 0;
+  var FX_COLORS = ['#e8b94e', '#ff4d6d', '#2fb5b5', '#ffffff', '#ff9f43', '#a97bff', '#6bd96b'];
+  function rnd(a, b){ return a + Math.random() * (b - a); }
+  function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+  function fxResize(){
+    var dpr = window.devicePixelRatio || 1;
+    fx.w = window.innerWidth; fx.h = window.innerHeight;
+    fx.canvas.width = fx.w * dpr; fx.canvas.height = fx.h * dpr;
+    fx.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function fxBurst(x, y){
+    sfxBoom();
+    var color = pick(FX_COLORS), n = 70;
+    for(var i = 0; i < n; i++){
+      var ang = Math.random() * Math.PI * 2, sp = rnd(60, 320);
+      fx.parts.push({ k: 's', x: x, y: y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 1, decay: rnd(0.55, 1.1), color: Math.random() < 0.25 ? '#ffffff' : color });
+    }
+  }
+  function fxLoop(now){
+    var dt = Math.min(0.05, (now - (fx.last || now)) / 1000); fx.last = now;
+    var el = (now - fx.t0) / 1000, ctx = fx.ctx, W = fx.w, H = fx.h, i;
+    ctx.clearRect(0, 0, W, H);
+    if(el < 9){
+      var n = Math.round(160 * dt + Math.random());
+      for(i = 0; i < n; i++) fx.parts.push({ k: 'c', x: rnd(0, W), y: -20, vx: rnd(-60, 60), vy: rnd(110, 280), rot: rnd(0, 6.28), vr: rnd(-6, 6), w: rnd(8, 15), h: rnd(5, 9), color: pick(FX_COLORS) });
+    }
+    if(el < 10 && now >= fx.nextRocket){
+      fx.rockets.push({ x: rnd(W * 0.12, W * 0.88), y: H, ty: rnd(H * 0.12, H * 0.5), vy: -rnd(H * 0.7, H * 1.0), color: pick(FX_COLORS) });
+      fx.nextRocket = now + rnd(260, 620);
+      sfxLaunch();
+    }
+    for(i = fx.rockets.length - 1; i >= 0; i--){
+      var r = fx.rockets[i];
+      var oy = r.y; r.y += r.vy * dt;
+      ctx.strokeStyle = r.color; ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.moveTo(r.x, oy + 18); ctx.lineTo(r.x, r.y); ctx.stroke();
+      if(r.y <= r.ty){ fxBurst(r.x, r.y); fx.rockets.splice(i, 1); }
+    }
+    for(i = fx.parts.length - 1; i >= 0; i--){
+      var p = fx.parts[i];
+      if(p.k === 'c'){
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.vx += Math.sin(p.rot) * 20 * dt;
+        if(p.y > H + 30){ fx.parts.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = 1; ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+      } else {
+        p.px = p.x; p.py = p.y;
+        p.vy += 180 * dt; p.vx *= 0.985; p.vy *= 0.985;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= p.decay * dt;
+        if(p.life <= 0){ fx.parts.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life); ctx.strokeStyle = p.color; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    if(el < 12.5) fx.raf = requestAnimationFrame(fxLoop); else ctx.clearRect(0, 0, W, H);
+  }
+  function startFx(){
+    fx.canvas = hostEl('dvFx'); fx.ctx = fx.canvas.getContext('2d');
+    fxResize();
+    fx.parts = []; fx.rockets = []; fx.t0 = performance.now(); fx.last = 0; fx.nextRocket = 0;
+    cancelAnimationFrame(fx.raf);
+    fx.raf = requestAnimationFrame(fxLoop);
+  }
+  function stopCelebrate(){
+    hostEl('dvCelebrate').classList.remove('show');
+    try{ if(sfx.master) sfx.master.gain.setTargetAtTime(0, sfx.ctx.currentTime, 0.04); }catch(e){}
+    cancelAnimationFrame(fx.raf);
+    if(fx.ctx) fx.ctx.clearRect(0, 0, fx.w, fx.h);
+    clearTimeout(celebTimer);
+  }
+  function showCelebration(ev){
+    if(!ev || ev.t === lastEventT) return;
+    lastEventT = ev.t;
+    hostEl('dvCelebrateCard').textContent = ev.card ? 'Card #' + ev.card : '';
+    hostEl('dvCelebrate').classList.add('show');
+    sfx.on = ev.sound !== false;
+    if(sfx.on){ sfxInit(); try{ if(sfx.master) sfx.master.gain.setValueAtTime(0.7, sfx.ctx.currentTime); }catch(e){} sfxFanfare(); sfxApplause(); }
+    startFx();
+    clearTimeout(celebTimer);
+    celebTimer = setTimeout(stopCelebrate, 13000);
+  }
+
   /* ---- projector display ---- */
   var DISPLAY_KEY = 'mb_display_state';
   var displayChannel = null;
@@ -2766,12 +3078,17 @@
     hostEl('dvLogo').src = DEFAULT_PROJECTOR_LOGO;
     kv.get('mb_logo').then(function(v){ if(v) hostEl('dvLogo').src = v; }).catch(function(){});
     try{ var raw = localStorage.getItem(DISPLAY_KEY); if(raw) renderDisplay(JSON.parse(raw)); else renderDisplay({ count:0, left:0, round:'', pattern:'Any line', patternDesc:'', cells:null, current:null, previous:[] }); }catch(e){}
+    try{ var oldEv = localStorage.getItem(EVENT_KEY); if(oldEv) lastEventT = JSON.parse(oldEv).t || 0; }catch(e){}
     setInterval(updateDvTimer, 200);
     window.addEventListener('storage', function(e){
       if(e.key === DISPLAY_KEY && e.newValue){ try{ renderDisplay(JSON.parse(e.newValue)); }catch(err){} }
+      if(e.key === EVENT_KEY && e.newValue){ try{ showCelebration(JSON.parse(e.newValue)); }catch(err){} }
     });
-    if(displayChannel) displayChannel.onmessage = function(e){ renderDisplay(e.data); };
+    if(displayChannel) displayChannel.onmessage = function(e){ if(e.data && e.data.event === 'celebrate') showCelebration(e.data); else renderDisplay(e.data); };
+    window.addEventListener('resize', function(){ if(fx.canvas) fxResize(); });
     document.addEventListener('click', function(){
+      sfxInit();
+      if(hostEl('dvCelebrate').classList.contains('show')){ stopCelebrate(); return; }
       var el = document.documentElement;
       if(document.fullscreenElement){ document.exitFullscreen(); }
       else if(el.requestFullscreen){ el.requestFullscreen().catch(function(){}); }
@@ -2802,15 +3119,29 @@
     hostEl('hostModeBtn').onclick = openHost;
     hostEl('hostCloseBtn').onclick = closeHost;
     hostEl('hostNewGameBtn').onclick = hostNewGame;
+    hostEl('hostNextRoundBtn').onclick = hostNextRound;
+    hostEl('hostNoRepeatToggle').onchange = function(e){ settings.noRepeatNight = e.target.checked; saveState(); reconcileGame(); renderHost(); };
     hostEl('hostNextBtn').onclick = function(){ hostNext(false); };
     hostEl('hostUndoBtn').onclick = hostUndo;
     hostEl('hostPlayPauseBtn').onclick = togglePlayback;
     hostEl('hostReplayBtn').onclick = function(){ activateAudio(); if(currentTrack()) playCurrent(); };
     hostEl('hostNewSpotBtn').onclick = function(){ activateAudio(); if(currentTrack()) playCurrent(true); };
     hostEl('hostStartSelect').onchange = function(e){ settings.startMode = e.target.value; saveState(); };
-    var patSel = hostEl('hostPatternSelect');
-    patSel.innerHTML = Object.keys(PATTERNS).map(function(k){ return '<option value="'+k+'">'+PATTERNS[k].name+' \u2013 '+PATTERNS[k].desc+'</option>'; }).join('');
-    patSel.onchange = function(e){ settings.winPattern = e.target.value; saveState(); renderHost(); };
+    renderPatternSelect();
+    hostEl('hostPatternSelect').onchange = function(e){
+      if(e.target.value === '__new'){ renderPatternSelect(); openPatternEditor(null); return; }
+      settings.winPattern = e.target.value; saveState();
+      hostEl('patternEditor').style.display = 'none';
+      renderPatternSelect(); renderHost();
+    };
+    hostEl('hostPatternEditBtn').onclick = function(){
+      var wp = settings.winPattern || '';
+      if(wp.indexOf('c:') === 0) openPatternEditor(wp.slice(2));
+    };
+    hostEl('patternSaveBtn').onclick = savePattern;
+    hostEl('patternCancelBtn').onclick = closePatternEditor;
+    hostEl('patternClearBtn').onclick = function(){ peState.cells = {}; drawPatternEditor(); };
+    hostEl('patternDeleteBtn').onclick = deletePattern;
     hostEl('hostRoundName').oninput = function(e){ settings.roundName = e.target.value; saveState(); broadcastDisplay(); };
     document.querySelectorAll('[data-preset]').forEach(function(b){ b.onclick = function(){ applyPreset(b.getAttribute('data-preset')); }; });
     hostEl('hostHideAnswerToggle').onchange = function(e){ settings.hostHideAnswer = e.target.checked; saveState(); renderHost(); };
@@ -2827,6 +3158,9 @@
     hostEl('hostTimerBeepToggle').onchange = function(e){ settings.timerBeep = e.target.checked; saveState(); };
     hostEl('hostTimerDisplayToggle').onchange = function(e){ settings.timerOnDisplay = e.target.checked; saveState(); broadcastDisplay(); };
     hostEl('hostOpenDisplayBtn').onclick = openDisplayWindow;
+    hostEl('hostCelebrateSoundToggle').onchange = function(e){ settings.celebrateSound = e.target.checked; saveState(); };
+    hostEl('hostCelebrateToggle').onchange = function(e){ settings.celebrate = e.target.checked; saveState(); };
+    hostEl('hostTestCelebrateBtn').onclick = function(){ sendCelebration(parseInt(hostEl('verifyInput').value, 10) || 7); };
     hostEl('hostRefreshDevicesBtn').onclick = function(){ refreshDevices(); };
     hostEl('hostDeviceSelect').onchange = function(e){ playback.selectedDeviceId = e.target.value; };
     hostEl('hostPlaybackToggle').onchange = function(e){
@@ -2854,9 +3188,9 @@
       reconcileGame();
       renderHost();
     };
-    hostEl('verifyBtn').onclick = function(){ verifyCard(parseInt(hostEl('verifyInput').value, 10)); };
+    hostEl('verifyBtn').onclick = function(){ verifyCard(parseInt(hostEl('verifyInput').value, 10), true); };
     hostEl('verifyInput').addEventListener('keydown', function(e){
-      if(e.key === 'Enter'){ e.preventDefault(); verifyCard(parseInt(hostEl('verifyInput').value, 10)); }
+      if(e.key === 'Enter'){ e.preventDefault(); verifyCard(parseInt(hostEl('verifyInput').value, 10), true); }
     });
     document.addEventListener('keydown', function(e){
       if(!hostOpen) return;
@@ -2982,8 +3316,8 @@
 
   document.getElementById('resetAllBtn').onclick = function(){
     pool = [];
-    settings = { letters:"MUSIC", fields:{title:true,artist:true,album:false}, mode:"single", singleField:"title", freeSpace:true, freeText:"FREE SPACE", freeSpacePosition:"center", fontMode:"auto", fixedFontSize:12, qrUrl:"", qrCaption:"", hostPlayback:false, clipSeconds:0, hostOnlyCardSongs:true, fadeSeconds:0, autoAdvance:false, startMode:'start', winPattern:'line', roundName:'', hostHideAnswer:false, displayShowCurrent:false, timerSeconds:30, timerAuto:false, timerBeep:true, timerOnDisplay:true };
-    game = { queue: [], called: [] };
+    settings = { letters:"MUSIC", fields:{title:true,artist:true,album:false}, mode:"single", singleField:"title", freeSpace:true, freeText:"FREE SPACE", freeSpacePosition:"center", fontMode:"auto", fixedFontSize:12, qrUrl:"", qrCaption:"", hostPlayback:false, clipSeconds:0, hostOnlyCardSongs:true, fadeSeconds:0, autoAdvance:false, startMode:'start', winPattern:'line', roundName:'', hostHideAnswer:false, displayShowCurrent:false, timerSeconds:30, timerAuto:false, timerBeep:true, timerOnDisplay:true, customPatterns:[], noRepeatNight:true, celebrate:true, celebrateSound:true };
+    game = { queue: [], called: [], history: [], round: 1 };
     verifyShownFor = null;
     LOGO_DATA_URL = '';
     QR_DATA_URL = '';
