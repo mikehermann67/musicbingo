@@ -2613,18 +2613,24 @@
     return spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/volume?volume_percent=' + pct + (dev ? '&device_id=' + encodeURIComponent(dev) : '')).catch(function(){});
   }
   function rampVolume(from, to, ms){
+    // Wall-clock ramp: volume follows elapsed time, so the fade lasts exactly `ms`
+    // no matter how slow Spotify's volume calls are. Slow calls are skipped, never queued.
     var seq = ++fadeSeq;
     var dev = deviceForPlayback();
-    var smooth = dev && dev === playback.sdkDeviceId;     // other devices: a few coarse steps to stay under rate limits
-    var steps = smooth ? Math.max(4, Math.round(ms / 60)) : Math.max(2, Math.min(5, Math.round(ms / 700)));
+    var smooth = dev && dev === playback.sdkDeviceId;
+    var every = smooth ? 60 : 300;
+    var t0 = Date.now(), lastSent = -1, busy = false;
     return new Promise(function(resolve){
-      var i = 0;
       (function tick(){
         if(seq !== fadeSeq) return resolve();
-        i++;
-        setVol(from + (to - from) * (i / steps));
-        if(i >= steps) return resolve();
-        setTimeout(tick, ms / steps);
+        var f = Math.min(1, (Date.now() - t0) / ms);
+        var v = Math.round(from + (to - from) * f);
+        if(f >= 1){ setVol(to); return resolve(); }
+        if(v !== lastSent && (smooth || !busy)){
+          lastSent = v; busy = true;
+          Promise.resolve(setVol(v)).then(function(){ busy = false; }, function(){ busy = false; });
+        }
+        setTimeout(tick, every);
       })();
     });
   }
