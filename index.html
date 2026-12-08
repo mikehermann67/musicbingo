@@ -2405,7 +2405,13 @@
   function prefetchNext(){
     if(!settings.hostPlayback || !game.queue.length) return;
     var t = trackById(game.queue[0]);
-    if(t) findSpotifyUri(t).catch(function(){});
+    if(!t) return;
+    findSpotifyUri(t).then(function(uri){
+      // also warm the song length and choose its start point now, so the gap between songs is just the play call
+      if(uri && (settings.startMode || 'start') !== 'start'){
+        pickStart(t, uri, false).then(function(ms){ playback.preStart = { id: t.id, mode: settings.startMode, clip: settings.clipSeconds, ms: ms }; });
+      }
+    }).catch(function(){});
   }
 
   function checkSpotifyAuth(){
@@ -2635,7 +2641,7 @@
     });
   }
   function fadeOutThen(ms, fn){
-    rampVolume(baseVolume(), 0, ms).then(fn);
+    rampVolume(baseVolume(), 0, ms).then(function(){ playback.volZero = true; fn(); });
   }
   var clipEnding = false, pendingExtendMs = 0;
   function endOfClip(){
@@ -2650,14 +2656,14 @@
       clipEnding = false;
       if(pendingExtendMs > 0 && playback.playing){      // host asked for more time during the fade-out
         var ms = pendingExtendMs; pendingExtendMs = 0;
-        fadeSeq++;
+        fadeSeq++; playback.volZero = false;
         setVol(baseVolume());
         startClip(ms);
         return;
       }
       pendingExtendMs = 0;
       if(next){ hostNext(true); }
-      else { pausePlayback(true); setTimeout(function(){ setVol(baseVolume()); }, 600); }
+      else { pausePlayback(true); setTimeout(function(){ playback.volZero = false; setVol(baseVolume()); }, 600); }
     }
     if(fadeMs() > 0 && playback.playing) fadeOutThen(fadeMs(), after); else after();
   }
@@ -2723,10 +2729,14 @@
       var dev = deviceForPlayback();
       if(!dev) throw new Error('no_device');
       var fading = fadeMs() > 0, base = baseVolume();
-      return pickStart(cur, uri, forceRandom === true).then(function(startMs){
+      var pre = playback.preStart;
+      var usePre = forceRandom !== true && pre && pre.id === cur.id && pre.mode === settings.startMode && pre.clip === settings.clipSeconds;
+      playback.preStart = null;
+      return (usePre ? Promise.resolve(pre.ms) : pickStart(cur, uri, forceRandom === true)).then(function(startMs){
         if(seq !== playSeq) return null;
         playback.lastStartMs = startMs;
-        return (fading ? setVol(0) : Promise.resolve()).then(function(){
+        var already0 = playback.volZero; playback.volZero = false;
+        return (fading && !already0 ? setVol(0) : Promise.resolve()).then(function(){
           return spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(dev), { uris: [uri], position_ms: startMs });
         }).then(function(r){
           // Some devices ignore position_ms on play; follow up with an explicit seek to be sure.
