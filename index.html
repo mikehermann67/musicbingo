@@ -376,6 +376,16 @@
   .theme-grid input[type=color]{ width:100%; height:34px; padding:0; border:1px solid rgba(255,255,255,0.25); border-radius:6px; background:transparent; cursor:pointer; }
   .theme-preview{ display:flex; align-items:center; gap:10px; margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.2); }
   .theme-preview .tp-panel{ padding:6px 10px; border-radius:8px; font-weight:700; font-size:13px; }
+  .bingo-btn{ background:var(--gold); border-color:var(--gold); color:var(--gold-ink); font-weight:700; }
+  .bingo-btn:hover:not(:disabled){ filter:brightness(1.1); }
+  .hold-btn{ border-color:#ff8f9e; color:#ff8f9e; }
+  .hold-btn.on{ background:#ff4d6d; border-color:#ff4d6d; color:#2a0410; }
+  .held-banner{ margin:10px 0; padding:10px 14px; border-radius:8px; background:#ff4d6d; color:#2a0410; font-weight:700; font-size:14px; }
+  .dv-held{ display:none; position:fixed; inset:0; z-index:2500; background:color-mix(in srgb, var(--bg) 94%, transparent); flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:2vh; }
+  .dv-held.show{ display:flex; }
+  .dv-held-t{ font-family:'Anton',sans-serif; font-size:clamp(50px,10vw,170px); color:var(--gold); line-height:1; animation:heldpulse 2.4s ease-in-out infinite; }
+  .dv-held-s{ font-size:clamp(22px,3.4vw,56px); opacity:0.85; }
+  @keyframes heldpulse{ 0%,100%{ opacity:1; } 50%{ opacity:0.55; } }
   .verify-meta{ font-size:12.5px; opacity:0.7; margin:8px 0; }
   .vc-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
   .vc-cell{ background:#14121a; border:1px solid var(--line-dark); border-radius:6px; font-size:11px; line-height:1.15; min-height:48px; padding:4px; display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; overflow-wrap:anywhere; }
@@ -388,7 +398,7 @@
   .display-view{ display:none; position:fixed; inset:0; z-index:2000; background:var(--bg); color:#ece6d6; flex-direction:column; padding:3vh 4vw; cursor:pointer; }
   body.display-mode .display-view{ display:flex; }
   #dvAmbient{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
-  .display-view > :not(#dvAmbient):not(.dv-celebrate){ position:relative; z-index:1; }
+  .display-view > :not(#dvAmbient):not(.dv-celebrate):not(.dv-held){ position:relative; z-index:1; }
   body.display-mode > :not(.display-view):not(script){ display:none !important; }
   .dv-head{ display:flex; justify-content:space-between; align-items:baseline; gap:20px; }
   .dv-title{ display:flex; align-items:center; gap:2vw; min-width:0; }
@@ -708,7 +718,10 @@
       <div class="host-controls">
         <button class="host-btn big" id="hostNextBtn" type="button">Next song &#9654;</button>
         <button class="host-btn" id="hostUndoBtn" type="button">&#8630; Undo last</button>
+        <button class="host-btn bingo-btn" id="hostBingoBtn" type="button" title="Someone called bingo: pause everything and check their card (B)">&#127881; Bingo called!</button>
+        <button class="host-btn hold-btn" id="hostHoldBtn" type="button" title="Freeze the music, timer and projector (H)">&#9208; Pause everything</button>
       </div>
+      <div class="held-banner" id="heldBanner" style="display:none;"></div>
       <div class="seek-row" id="seekRow" style="display:none;">
           <button class="host-btn seek-nudge" id="seekBackBtn" type="button" title="Back 10 seconds">&minus;10s</button>
           <span id="seekPos" class="seek-time">0:00</span>
@@ -820,6 +833,18 @@
         <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostCelebrateToggle"> Confetti &amp; fireworks on the projector when a checked card wins</label>
         <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostCelebrateSoundToggle"> Include fireworks, fanfare and applause sounds</label>
         <button class="host-btn" id="hostTestCelebrateBtn" type="button" style="margin-top:8px;">&#127878; Test celebration</button>
+        <div class="host-small" style="margin-top:12px;">Sound when you press Bingo called!:</div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <select id="hostBingoSoundSelect" class="host-select" style="flex:1;">
+            <option value="siren">Alarm siren</option>
+            <option value="buzzer">Game show buzzer</option>
+            <option value="drumroll">Drumroll and crash</option>
+            <option value="bell">Ding ding ding</option>
+            <option value="horn">Party horns</option>
+            <option value="off">No sound</option>
+          </select>
+          <button class="host-btn" id="hostTestBingoSoundBtn" type="button">&#9654; Test</button>
+        </div>
         <button class="host-btn" id="hostOpenDisplayBtn" type="button" style="margin-top:12px;">&#128250; Open projector display</button>
         <div class="host-small" style="margin-top:6px;">Opens a second window for a TV or projector. Drag it to that screen and click it to go fullscreen.</div>
       </div>
@@ -927,6 +952,7 @@
       <div class="dv-cel-card" id="dvCelebrateCard"></div>
     </div>
   </div>
+  <div class="dv-held" id="dvHeld"><div class="dv-held-t" id="dvHeldT">Game paused</div><div class="dv-held-s" id="dvHeldS">We&rsquo;ll be right back</div></div>
   <div class="dv-hint" id="dvHint">Click once for fullscreen and fireworks sound</div>
 </div>
 
@@ -981,7 +1007,8 @@
     customPatterns: [],
     noRepeatNight: true,
     celebrate: true,
-    celebrateSound: true
+    celebrateSound: true,
+    bingoSound: 'siren'
   };
   var numCardsToMake = 4;
   var pendingParse = null; // holds parsed rows awaiting column mapping
@@ -2341,6 +2368,7 @@
 
   /* ---- calling songs ---- */
   function hostNext(fromAuto){
+    if(gameHeld){ setHostMsg('Everything is paused. Press Resume everything first.', 'warn'); return; }
     activateAudio();
     if(game.queue.length === 0 || transitioning) return;
     if(fromAuto !== true && settings.hostPlayback && settings.fadeSeconds > 0 && playback.playing){
@@ -2434,6 +2462,7 @@
     hostEl('hostNoRepeatToggle').checked = !!settings.noRepeatNight;
     hostEl('hostCelebrateToggle').checked = !!settings.celebrate;
     hostEl('hostCelebrateSoundToggle').checked = settings.celebrateSound !== false;
+    hostEl('hostBingoSoundSelect').value = settings.bingoSound || 'siren';
     hostEl('hostTimerBeepToggle').checked = !!settings.timerBeep;
     hostEl('hostTimerDisplayToggle').checked = !!settings.timerOnDisplay;
     if(!timer.total) timerReset(); else renderTimer();
@@ -2443,6 +2472,7 @@
     hostEl('hostDisplayCurrentToggle').checked = !!settings.displayShowCurrent;
     hostEl('hostDisplayWinnersToggle').checked = settings.displayShowWinners !== false;
     syncThemeUi();
+    paintHeld();
     hostEl('hostWinnersSelect').value = String(winnerLimit());
     if(!hostEl('hostWinnersSelect').value) hostEl('hostWinnersSelect').value = '0';
     renderHostRounds();
@@ -2782,6 +2812,7 @@
     function after(){
       transitioning = false;
       clipEnding = false;
+      if(gameHeld) return;
       if(pendingExtendMs > 0 && playback.playing){      // host asked for more time during the fade-out
         var ms = pendingExtendMs; pendingExtendMs = 0;
         fadeSeq++; playback.volZero = false;
@@ -2890,7 +2921,7 @@
   }
   function playCurrent(forceRandom){
     var cur = currentTrack();
-    if(!cur) return;
+    if(!cur || gameHeld) return;
     var seq = ++playSeq;
     stopClipTicker();
     playback.clipRemainingMs = 0;
@@ -2947,6 +2978,44 @@
       setHostMsg(describePlayError(err), 'warn');
     });
   }
+  /* ---- pause everything ---- */
+  var gameHeld = false, heldReason = '', heldMemo = { music: false, timer: false };
+  function paintHeld(){
+    var b = hostEl('hostHoldBtn');
+    b.innerHTML = gameHeld ? '&#9654; Resume everything' : '&#9208; Pause everything';
+    b.classList.toggle('on', gameHeld);
+    var bn = hostEl('heldBanner');
+    bn.style.display = gameHeld ? 'block' : 'none';
+    bn.textContent = heldReason === 'bingo'
+      ? 'BINGO CALLED \u2014 the music and timer are paused. Type the card number in Check a card, then press Resume everything (or H) to carry on.'
+      : 'PAUSED \u2014 the music, timer and projector are frozen. Press Resume everything (or H) to carry on.';
+  }
+  function setHeld(on, reason){
+    if(on && gameHeld){ if(reason && reason !== heldReason){ heldReason = reason; paintHeld(); broadcastDisplay(); } return; }
+    if(on === gameHeld) return;
+    if(on){
+      heldMemo.music = !!playback.playing;
+      heldMemo.timer = !!timer.running;
+      gameHeld = true; heldReason = reason || 'pause';
+      fadeSeq++;                                   // cancel any fade in progress
+      if(playback.playing) pausePlayback(false);
+      if(timer.running) timerPause();
+    } else {
+      gameHeld = false; heldReason = '';
+      var music = heldMemo.music, tmr = heldMemo.timer;
+      heldMemo = { music: false, timer: false };
+      if(music){ playback.volZero = false; setVol(baseVolume()); togglePlayback(); }
+      if(tmr) timerStart();
+    }
+    paintHeld();
+    broadcastDisplay();
+  }
+  function bingoCalled(){
+    var already = gameHeld && heldReason === 'bingo';
+    setHeld(true, 'bingo');
+    if(!already) sendBingoAlert();
+    var vi = hostEl('verifyInput'); if(vi){ try{ vi.scrollIntoView({ block: 'center' }); }catch(e){} vi.focus(); vi.select(); }
+  }
   function pausePlayback(auto){
     playback.posBase = curPos(); playback.posAt = Date.now();
     if(playback.clipTicker){
@@ -2962,6 +3031,7 @@
     spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/pause?device_id=' + encodeURIComponent(dev)).catch(function(){});
   }
   function togglePlayback(){
+    if(gameHeld) return;
     activateAudio();
     if(!settings.hostPlayback) return;
     var cur = currentTrack();
@@ -3034,7 +3104,7 @@
     timer.remainingMs = timerLeft(); timer.running = false; timerStop();
     renderTimer(); broadcastDisplay();
   }
-  function timerToggle(){ if(timer.running) timerPause(); else timerStart(); }
+  function timerToggle(){ if(gameHeld) return; if(timer.running) timerPause(); else timerStart(); }
 
   /* ---- extend the current song ---- */
   var extendNoteTimer = null;
@@ -3149,6 +3219,51 @@
     [523.25, 659.25, 783.99].forEach(function(f){ sfxTone(t, 0.45, 'sawtooth', f, f, 0.07, 1800); });
     [1046.5, 783.99, 659.25, 1318.5].forEach(function(f){ sfxTone(t + 0.28, 1.5, 'sawtooth', f, f, 0.07, 2200); });
   }
+  function sfxBingoAlert(kind){
+    if(!sfxReady()) return;
+    var t = sfx.ctx.currentTime + 0.05, i;
+    if(kind === 'siren'){
+      for(i = 0; i < 6; i++){ var f = i % 2 ? 660 : 990; sfxTone(t + i * 0.24, 0.23, 'square', f, f, 0.07, 2600); }
+      sfxTone(t + 1.5, 0.9, 'sawtooth', 1318, 1318, 0.06, 2400);
+    } else if(kind === 'buzzer'){
+      sfxTone(t, 0.75, 'sawtooth', 150, 105, 0.16, 900);
+      sfxTone(t, 0.75, 'square', 75, 60, 0.12, 400);
+      sfxTone(t + 0.85, 1.1, 'triangle', 1318.5, 1318.5, 0.14);
+      sfxTone(t + 0.85, 1.1, 'triangle', 1976, 1976, 0.07);
+    } else if(kind === 'drumroll'){
+      for(i = 0; i < 44; i++) sfxNoise(t + i * 0.038, 0.04, 'lowpass', 500 + i * 12, 0, 0.1 + i * 0.006, Math.random() * 0.5);
+      sfxNoise(t + 1.72, 1.1, 'highpass', 3200, 1200, 0.5, Math.random() * 0.3);
+      sfxTone(t + 1.72, 0.5, 'sine', 160, 45, 0.7);
+    } else if(kind === 'bell'){
+      [0, 0.32, 0.64, 1.0].forEach(function(d, k){
+        var base = k === 3 ? 1568 : 1174.7;
+        sfxTone(t + d, 1.3, 'triangle', base, base, 0.14);
+        sfxTone(t + d, 0.8, 'sine', base * 2.76, base * 2.76, 0.04);
+      });
+    } else if(kind === 'horn'){
+      [0, 0.55, 1.1].forEach(function(d, k){
+        sfxTone(t + d, 0.45, 'sawtooth', 330 + k * 40, 520 + k * 60, 0.09, 1800);
+        sfxTone(t + d, 0.45, 'square', 165 + k * 20, 260 + k * 30, 0.05, 1200);
+      });
+      sfxNoise(t + 1.7, 0.7, 'bandpass', 4000, 2000, 0.25, 0.1);
+    }
+  }
+  function playAlertSound(kind){
+    if(!kind || kind === 'off') return;
+    sfx.on = true; sfxInit();
+    try{ if(sfx.master) sfx.master.gain.setValueAtTime(0.8, sfx.ctx.currentTime); }catch(e){}
+    var tries = 0;
+    (function go(){ if(sfxReady()) sfxBingoAlert(kind); else if(tries++ < 8) setTimeout(go, 120); })();
+  }
+  var projectorWin = null;
+  function sendBingoAlert(kind){
+    kind = kind || settings.bingoSound || 'siren';
+    if(kind === 'off') return;
+    var ev = { event: 'alert', kind: kind, t: Date.now() };
+    try{ localStorage.setItem(EVENT_KEY, JSON.stringify(ev)); }catch(e){}
+    try{ if(displayChannel) displayChannel.postMessage(ev); }catch(e){}
+    if(!projectorWin || projectorWin.closed) playAlertSound(kind);   // no projector window open: play it from this screen
+  }
   function sfxApplause(){
     if(!sfxReady()) return;
     var t0 = sfx.ctx.currentTime + 0.4, span = 4.2;
@@ -3238,6 +3353,7 @@
     clearTimeout(celebTimer);
   }
   function showCelebration(ev){
+    if(ev && ev.event === 'alert'){ if(ev.t === lastEventT) return; lastEventT = ev.t; playAlertSound(ev.kind); return; }
     if(!ev || ev.t === lastEventT) return;
     lastEventT = ev.t;
     hostEl('dvCelebrateCard').textContent = ev.card ? 'Card #' + ev.card + (ev.place ? ' \u00b7 ' + ev.place : '') : '';
@@ -3422,6 +3538,7 @@
       current: cur ? { title: cur.title, artist: cur.artist } : null,
       previous: prev,
       theme: dvThemeNow(),
+      held: gameHeld ? (heldReason || 'pause') : '',
       winners: settings.displayShowWinners !== false ? (game.winners || []).map(function(x, i){ return { place: i + 1, card: x.card }; }) : [],
       winnerLimit: winnerLimit(),
       timer: settings.timerOnDisplay ? { running: timer.running, endsAt: timer.endsAt, remainingMs: timer.remainingMs, total: timer.total } : null
@@ -3447,6 +3564,9 @@
     if(!st) return;
     dvTimerState = st.timer || null;
     applyDvTheme(st.theme);
+    hostEl('dvHeld').classList.toggle('show', !!st.held);
+    hostEl('dvHeldT').textContent = st.held === 'bingo' ? 'Bingo called!' : 'Game paused';
+    hostEl('dvHeldS').textContent = st.held === 'bingo' ? 'Checking the card\u2026' : 'We\u2019ll be right back';
     updateDvTimer();
     hostEl('dvRound').textContent = st.round || 'Music Bingo';
     hostEl('dvCount').textContent = st.count + ' song' + (st.count === 1 ? '' : 's') + ' played · ' + st.left + ' to go';
@@ -3496,7 +3616,7 @@
       if(e.key === DISPLAY_KEY && e.newValue){ try{ renderDisplay(JSON.parse(e.newValue)); }catch(err){} }
       if(e.key === EVENT_KEY && e.newValue){ try{ showCelebration(JSON.parse(e.newValue)); }catch(err){} }
     });
-    if(displayChannel) displayChannel.onmessage = function(e){ if(e.data && e.data.event === 'celebrate') showCelebration(e.data); else renderDisplay(e.data); };
+    if(displayChannel) displayChannel.onmessage = function(e){ if(e.data && (e.data.event === 'celebrate' || e.data.event === 'alert')) showCelebration(e.data); else renderDisplay(e.data); };
     window.addEventListener('resize', function(){ if(fx.canvas) fxResize(); });
     document.addEventListener('click', function(){
       sfxInit();
@@ -3511,6 +3631,7 @@
     var base = window.location.href.split('#')[0].split('?')[0];
     broadcastDisplay();
     var w = window.open(base + '?display=1', 'mbDisplay', 'width=1200,height=700');
+    projectorWin = w;
     if(!w) setHostMsg('Your browser blocked the popup. Allow popups for this page, then click the button again.', 'warn');
   }
   var ROUND_PRESETS = {
@@ -3538,6 +3659,8 @@
     hostEl('hostPlayPauseBtn').onclick = togglePlayback;
     hostEl('hostReplayBtn').onclick = function(){ activateAudio(); if(currentTrack()) playCurrent(); };
     initSeek();
+    hostEl('hostHoldBtn').onclick = function(){ setHeld(!gameHeld); };
+    hostEl('hostBingoBtn').onclick = bingoCalled;
     initThemeUi();
     hostEl('hostNewSpotBtn').onclick = function(){ activateAudio(); if(currentTrack()) playCurrent(true); };
     hostEl('hostStartSelect').onchange = function(e){ settings.startMode = e.target.value; saveState(); };
@@ -3579,6 +3702,8 @@
     hostEl('hostOpenDisplayBtn').onclick = openDisplayWindow;
     hostEl('hostCelebrateSoundToggle').onchange = function(e){ settings.celebrateSound = e.target.checked; saveState(); };
     hostEl('hostCelebrateToggle').onchange = function(e){ settings.celebrate = e.target.checked; saveState(); };
+    hostEl('hostBingoSoundSelect').onchange = function(e){ settings.bingoSound = e.target.value; saveState(); };
+    hostEl('hostTestBingoSoundBtn').onclick = function(){ sendBingoAlert(hostEl('hostBingoSoundSelect').value === 'off' ? 'siren' : hostEl('hostBingoSoundSelect').value); };
     hostEl('hostTestCelebrateBtn').onclick = function(){ sendCelebration(parseInt(hostEl('verifyInput').value, 10) || 7); };
     hostEl('hostRefreshDevicesBtn').onclick = function(){ refreshDevices(); };
     hostEl('hostDeviceSelect').onchange = function(e){ playback.selectedDeviceId = e.target.value; };
@@ -3619,6 +3744,8 @@
       else if(e.key === ' ' && tag !== 'button'){ e.preventDefault(); hostNext(); }
       else if(e.key === 'p' || e.key === 'P'){ togglePlayback(); }
       else if(e.key === 't' || e.key === 'T'){ timerToggle(); }
+      else if(e.key === 'h' || e.key === 'H'){ setHeld(!gameHeld); }
+      else if(e.key === 'b' || e.key === 'B'){ e.preventDefault(); bingoCalled(); }
       else if(e.key === 'r' || e.key === 'R'){ if(settings.hostHideAnswer && !revealed && currentTrack()){ revealed = true; renderHost(); } }
       else if(e.key === 'Escape'){ closeHost(); }
     });
@@ -4040,7 +4167,7 @@
 
   document.getElementById('resetAllBtn').onclick = function(){
     pool = [];
-    settings = { letters:"MUSIC", fields:{title:true,artist:true,album:false}, mode:"single", singleField:"title", freeSpace:true, freeText:"FREE SPACE", freeSpacePosition:"center", fontMode:"auto", fixedFontSize:12, qrUrl:"", qrCaption:"", hostPlayback:false, clipSeconds:0, hostOnlyCardSongs:true, fadeSeconds:0, autoAdvance:false, startMode:'start', winPattern:'line', roundName:'', hostHideAnswer:false, displayShowCurrent:false, timerSeconds:30, timerAuto:false, timerBeep:true, timerOnDisplay:true, customPatterns:[], noRepeatNight:true, celebrate:true, celebrateSound:true, winnerLimit:0, displayShowWinners:true, displayTheme:{preset:'classic'}, displayScene:'auto' };
+    settings = { letters:"MUSIC", fields:{title:true,artist:true,album:false}, mode:"single", singleField:"title", freeSpace:true, freeText:"FREE SPACE", freeSpacePosition:"center", fontMode:"auto", fixedFontSize:12, qrUrl:"", qrCaption:"", hostPlayback:false, clipSeconds:0, hostOnlyCardSongs:true, fadeSeconds:0, autoAdvance:false, startMode:'start', winPattern:'line', roundName:'', hostHideAnswer:false, displayShowCurrent:false, timerSeconds:30, timerAuto:false, timerBeep:true, timerOnDisplay:true, customPatterns:[], noRepeatNight:true, celebrate:true, celebrateSound:true, winnerLimit:0, displayShowWinners:true, displayTheme:{preset:'classic'}, displayScene:'auto', bingoSound:'siren' };
     game = { queue: [], called: [], history: [], round: 1, winners: [] };
     verifyShownFor = null;
     LOGO_DATA_URL = '';
