@@ -331,6 +331,8 @@
   .pe-grid div{ aspect-ratio:1; border-radius:6px; background:#14121a; border:1px solid var(--line-dark); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:10px; opacity:0.95; }
   .pe-grid div.on{ background:var(--gold); border-color:var(--gold); color:var(--gold-ink); }
   .pe-grid div.mid{ font-weight:700; }
+  .round-folder{ font-size:12px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; opacity:0.7; margin-top:6px; display:flex; align-items:center; gap:8px; }
+  .round-folder::after{ content:''; flex:1; height:1px; background:currentColor; opacity:0.3; }
   .round-list{ list-style:none; margin:12px 0 0; padding:0; display:flex; flex-direction:column; gap:8px; }
   .round-item{ background:rgba(255,255,255,0.05); border:1px solid var(--line-dark); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
   .round-item.active{ border-color:var(--gold); background:rgba(232,185,78,0.1); }
@@ -352,6 +354,28 @@
   #verifyResult{ margin-top:10px; }
   .verify-win{ background:#2f9e6e; color:#fff; font-weight:700; padding:10px 12px; border-radius:8px; }
   .verify-no{ background:rgba(255,77,109,0.18); color:#ffb3c0; padding:10px 12px; border-radius:8px; font-weight:600; }
+  .winners-list{ list-style:none; margin:8px 0 0; padding:0; }
+  .winners-list li{ display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--line-dark); }
+  .winners-list .pl{ font-family:'Anton',sans-serif; font-size:18px; color:var(--gold); min-width:46px; }
+  .winners-list .x{ margin-left:auto; background:none; border:0; color:inherit; opacity:0.5; cursor:pointer; font-size:16px; }
+  .winners-list .x:hover{ opacity:1; }
+  .winners-done{ margin-top:8px; background:#2f9e6e; color:#fff; font-weight:700; padding:8px 12px; border-radius:8px; }
+  .verify-actions{ display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+  .verify-note{ font-size:13px; opacity:0.85; }
+  .dv-winners{ margin-top:2vh; background:var(--bg-raised); border:2px solid color-mix(in srgb, var(--gold) 50%, transparent); border-radius:16px; padding:1.6vh 1.6vw; }
+  .dv-winners .h{ font-size:clamp(13px,1.4vw,20px); letter-spacing:0.12em; text-transform:uppercase; font-weight:700; color:var(--gold); }
+  .dv-winners .w{ font-size:clamp(20px,2.8vw,42px); font-weight:700; margin-top:4px; }
+  .dv-winners .w b{ font-family:'Anton',sans-serif; color:var(--gold); margin-right:0.5em; font-weight:400; }
+  .dv-winners .done{ margin-top:6px; font-weight:700; color:#6bd96b; font-size:clamp(16px,2vw,30px); }
+  .seek-row{ flex-basis:100%; display:flex; align-items:center; gap:8px; margin-top:4px; }
+  .seek-row input[type=range]{ flex:1; min-width:0; accent-color:var(--gold); height:28px; }
+  .seek-time{ font-variant-numeric:tabular-nums; font-size:13px; opacity:0.8; min-width:38px; text-align:center; }
+  .seek-nudge{ padding:6px 9px; font-size:13px; }
+  .theme-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px; }
+  .theme-grid label{ display:flex; flex-direction:column; gap:4px; font-size:12px; opacity:0.85; }
+  .theme-grid input[type=color]{ width:100%; height:34px; padding:0; border:1px solid rgba(255,255,255,0.25); border-radius:6px; background:transparent; cursor:pointer; }
+  .theme-preview{ display:flex; align-items:center; gap:10px; margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.2); }
+  .theme-preview .tp-panel{ padding:6px 10px; border-radius:8px; font-weight:700; font-size:13px; }
   .verify-meta{ font-size:12.5px; opacity:0.7; margin:8px 0; }
   .vc-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
   .vc-cell{ background:#14121a; border:1px solid var(--line-dark); border-radius:6px; font-size:11px; line-height:1.15; min-height:48px; padding:4px; display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; overflow-wrap:anywhere; }
@@ -363,6 +387,8 @@
   /* Projector display */
   .display-view{ display:none; position:fixed; inset:0; z-index:2000; background:var(--bg); color:#ece6d6; flex-direction:column; padding:3vh 4vw; cursor:pointer; }
   body.display-mode .display-view{ display:flex; }
+  #dvAmbient{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+  .display-view > :not(#dvAmbient):not(.dv-celebrate){ position:relative; z-index:1; }
   body.display-mode > :not(.display-view):not(script){ display:none !important; }
   .dv-head{ display:flex; justify-content:space-between; align-items:baseline; gap:20px; }
   .dv-title{ display:flex; align-items:center; gap:2vw; min-width:0; }
@@ -385,10 +411,10 @@
   .dv-cel-card{ font-size:clamp(24px,4vw,64px); font-weight:700; margin-top:2vh; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,0.6); }
   @keyframes celpulse{ from{ transform:scale(1); } to{ transform:scale(1.06); } }
   .dv-note{ font-size:clamp(12px,1.3vw,18px); opacity:0.6; margin-top:10px; }
-  .dv-grid div{ aspect-ratio:1; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid var(--line-dark); }
+  .dv-grid div{ aspect-ratio:1; border-radius:8px; background:color-mix(in srgb, var(--dv-text, #ece6d6) 8%, transparent); border:1px solid var(--line-dark); }
   .dv-grid div.on{ background:var(--gold); border-color:var(--gold); }
   .dv-now{ background:var(--gold); color:var(--gold-ink); border-radius:20px; padding:3vh 2.4vw; }
-  .dv-now.idle{ background:var(--bg-raised); color:#ece6d6; border:2px dashed rgba(232,185,78,0.45); }
+  .dv-now.idle{ background:var(--bg-raised); color:inherit; border:2px dashed color-mix(in srgb, var(--gold) 45%, transparent); }
   .dv-now .n{ font-size:clamp(14px,1.6vw,24px); letter-spacing:0.12em; text-transform:uppercase; font-weight:700; opacity:0.7; }
   .dv-now .t{ font-family:'Anton',sans-serif; font-size:clamp(34px,6vw,84px); line-height:1.05; margin-top:6px; overflow-wrap:anywhere; }
   .dv-now .a{ font-size:clamp(20px,2.8vw,40px); font-weight:600; margin-top:6px; }
@@ -599,9 +625,16 @@
       <p class="sub">Save each round's songs, cards and settings so you can print ahead and load any round later, here or from the host screen.</p>
       <label class="field-label">Round name</label>
       <input type="text" id="roundNameInput" placeholder="e.g. Round 1 - 80s Rock" maxlength="40">
+      <label class="field-label" style="margin-top:10px;">Folder <span style="opacity:.6; font-weight:400;">(optional, e.g. a theme or night)</span></label>
+      <input type="text" id="roundFolderInput" list="roundFolderList" placeholder="e.g. 80s Night, Halloween" maxlength="30" autocomplete="off">
+      <datalist id="roundFolderList"></datalist>
       <button class="btn ghost" id="saveRoundNewBtn" type="button">Save current as new round</button>
       <button class="btn ghost" id="saveRoundUpdateBtn" type="button" style="display:none; margin-top:8px;">Update loaded round</button>
       <div id="roundsMsg"></div>
+      <div id="roundsFilterRow" style="display:none; gap:8px; margin-top:14px;">
+        <input type="search" id="roundSearch" placeholder="Search rounds" style="flex:1; min-width:0;">
+        <select id="roundFolderFilter" style="flex:1; min-width:0;"></select>
+      </div>
       <ul class="round-list" id="roundsList"></ul>
       <div style="display:flex; gap:8px; margin-top:12px;">
         <button class="btn secondary small" id="exportRoundsBtn" type="button">Export rounds file</button>
@@ -722,6 +755,15 @@
         </div>
         <div class="host-small" style="margin-top:10px;">Round name (shown on the projector display):</div>
         <input type="text" id="hostRoundName" class="host-select" placeholder="e.g. Round 2 &ndash; 80s Hits" style="margin-top:4px;">
+        <div class="host-small" style="margin-top:12px;">Winners this round:</div>
+        <select id="hostWinnersSelect" class="host-select" style="margin-top:4px;">
+          <option value="0">Unlimited &mdash; keep playing</option>
+          <option value="1">First winner only</option>
+          <option value="2">First 2 winners</option>
+          <option value="3">First 3 winners</option>
+          <option value="4">First 4 winners</option>
+          <option value="5">First 5 winners</option>
+        </select>
         <div class="host-small" style="margin-top:12px;">Winning pattern:</div>
         <div style="display:flex; gap:8px; margin-top:4px;">
           <select id="hostPatternSelect" class="host-select" style="flex:1;"></select>
@@ -749,6 +791,25 @@
         <label class="host-check" style="margin-top:12px;"><input type="checkbox" id="hostNoRepeatToggle"> Never repeat a song from an earlier round tonight</label>
         <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostHideAnswerToggle"> Hide the title and artist on my screen until I click Reveal</label>
         <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostDisplayCurrentToggle"> Show the current song on the projector display</label>
+        <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostDisplayWinnersToggle"> Show the winners list on the projector display</label>
+        <div class="host-small" style="margin-top:12px;">Projector colors:</div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <select id="hostThemeSelect" class="host-select" style="flex:1;"></select>
+          <button class="host-btn" id="hostThemeResetBtn" type="button">Reset</button>
+        </div>
+        <div class="host-small" style="margin-top:10px;">Background animation:</div>
+        <select id="hostSceneSelect" class="host-select" style="margin-top:4px;">
+          <option value="auto">Automatic (falling snow with the Holiday theme)</option>
+          <option value="snow">Falling snow and Christmas trees</option>
+          <option value="none">None</option>
+        </select>
+        <div class="theme-grid">
+          <label>Background<input type="color" id="hostThemeBg"></label>
+          <label>Panels<input type="color" id="hostThemePanel"></label>
+          <label>Accent<input type="color" id="hostThemeAccent"></label>
+          <label>Text<input type="color" id="hostThemeText"></label>
+        </div>
+        <div class="theme-preview" id="hostThemePreview"><span id="tpTitle" style="font-family:'Anton',sans-serif; font-size:20px;">Music Bingo</span><span class="tp-panel" id="tpPanel">Panel</span><span class="tp-panel" id="tpAccent">Now playing</span></div>
         <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostCelebrateToggle"> Confetti &amp; fireworks on the projector when a checked card wins</label>
         <label class="host-check" style="margin-top:8px;"><input type="checkbox" id="hostCelebrateSoundToggle"> Include fireworks, fanfare and applause sounds</label>
         <button class="host-btn" id="hostTestCelebrateBtn" type="button" style="margin-top:8px;">&#127878; Test celebration</button>
@@ -795,11 +856,18 @@
           </select>
           <label class="host-check" style="margin-top:12px;"><input type="checkbox" id="hostAutoAdvanceToggle"> Automatically start the next song when a clip ends (needs a clip length)</label>
         </div>
-        <div id="playbackControls" style="display:none; gap:8px; align-items:center; margin-top:12px;">
+        <div id="playbackControls" style="display:none; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px;">
           <button class="host-btn" id="hostPlayPauseBtn" type="button">&#9654; Play</button>
           <button class="host-btn" id="hostReplayBtn" type="button">&#8635; Replay</button>
           <button class="host-btn" id="hostNewSpotBtn" type="button" title="Replay from a different random point">&#127922; New spot</button>
           <span id="clipCountdown" class="host-small"></span>
+          <div class="seek-row">
+            <button class="host-btn seek-nudge" id="seekBackBtn" type="button" title="Back 10 seconds">&minus;10s</button>
+            <span id="seekPos" class="seek-time">0:00</span>
+            <input type="range" id="seekSlider" min="0" max="1000" value="0" step="1" disabled aria-label="Song position">
+            <span id="seekDur" class="seek-time">0:00</span>
+            <button class="host-btn seek-nudge" id="seekFwdBtn" type="button" title="Forward 10 seconds">+10s</button>
+          </div>
         </div>
       </div>
       <div class="host-box" id="hostOnlyCardsRow" style="display:none;">
@@ -817,6 +885,12 @@
         <div id="verifyResult"></div>
       </div>
       <div class="host-box">
+        <h3 id="winnersHead">Winners</h3>
+        <ol class="winners-list" id="winnersList"></ol>
+        <div id="winnersDone" class="winners-done" style="display:none;"></div>
+        <button class="host-btn" id="winnersClearBtn" type="button" style="margin-top:8px; display:none;">Clear winners</button>
+      </div>
+      <div class="host-box">
         <h3>Called songs <span id="calledCount"></span></h3>
         <ul class="called-list" id="calledList"></ul>
       </div>
@@ -826,6 +900,7 @@
 
 <!-- ================= PROJECTOR DISPLAY ================= -->
 <div class="display-view" id="displayView">
+  <canvas id="dvAmbient" aria-hidden="true"></canvas>
   <div class="dv-head">
     <div class="dv-title"><img class="dv-logo" id="dvLogo" alt=""><div class="dv-round" id="dvRound"></div></div>
     <div class="dv-count" id="dvCount"></div>
@@ -840,6 +915,7 @@
     <div class="dv-songs">
       <div class="dv-now" id="dvNow"></div>
       <div class="dv-timer" id="dvTimer" style="display:none;"></div>
+      <div class="dv-winners" id="dvWinners" style="display:none;"></div>
       <div class="dv-label" style="margin-top:22px;">Already played</div>
       <ul class="dv-list" id="dvList"></ul>
     </div>
@@ -894,6 +970,10 @@
     roundName: "",
     hostHideAnswer: false,
     displayShowCurrent: false,
+    winnerLimit: 0,
+    displayShowWinners: true,
+    displayTheme: { preset: 'classic' },
+    displayScene: 'auto',
     timerSeconds: 30,
     timerAuto: false,
     timerBeep: true,
@@ -1934,7 +2014,7 @@
   /* =====================================================================
      HOST MODE: shuffled caller, called list, card checker, optional Spotify playback
      ===================================================================== */
-  var game = { queue: [], called: [], history: [], round: 1 };
+  var game = { queue: [], called: [], history: [], round: 1, winners: [] };
   var hostOpen = false;
   var verifyShownFor = null;
   var revealed = false;
@@ -1942,7 +2022,7 @@
   var playSeq = 0;
   var playback = {
     sdkPlayer: null, sdkPromise: null, sdkScriptPromise: null, sdkState: 'idle', sdkError: '', sdkDeviceId: '',
-    devices: [], selectedDeviceId: '', playing: false, loadedTrackId: '',
+    devices: [], selectedDeviceId: '', playing: false, loadedTrackId: '', loadedUri: '', posBase: 0, posAt: 0, posDur: 0,
     clipTicker: null, clipEndsAt: 0, clipRemainingMs: 0, connected: false, scopeOk: false
   };
 
@@ -1973,6 +2053,7 @@
   function songKey(t){ return normKey(t.title) + '|' + normKey(t.artist); }
   function reconcileGame(){
     game.history = game.history || [];
+    game.winners = game.winners || [];
     game.round = game.round || 1;
     var valid = {};
     pool.forEach(function(t){ valid[t.id] = true; });
@@ -2121,6 +2202,38 @@
     if(p.cells) return [{ name:p.name, idx:p.cells }];
     return BINGO_LINES.filter(p.test);
   }
+  /* ---- winners ---- */
+  function ordinal(n){ var v = n % 100; if(v >= 11 && v <= 13) return n + 'th'; return n + (['th','st','nd','rd'][n % 10] || 'th'); }
+  function winnerLimit(){ return parseInt(settings.winnerLimit, 10) || 0; }
+  function winnersFull(){ var L = winnerLimit(); return L > 0 && (game.winners || []).length >= L; }
+  function findWinner(num){
+    var w = game.winners || [];
+    for(var i = 0; i < w.length; i++){ if(w[i].card === num) return i; }
+    return -1;
+  }
+  function recordWinner(num){
+    game.winners = game.winners || [];
+    if(findWinner(num) > -1) return;
+    var cur = currentTrack();
+    game.winners.push({ card: num, song: game.called.length, title: cur ? cur.title : '', pattern: currentPattern().name });
+    saveGame(); renderHost();
+  }
+  function removeWinner(i){
+    game.winners.splice(i, 1);
+    saveGame(); renderHost();
+  }
+  function renderWinners(){
+    var w = game.winners || [], L = winnerLimit();
+    hostEl('winnersHead').textContent = 'Winners' + (L ? ' (' + w.length + ' of ' + L + ')' : (w.length ? ' (' + w.length + ')' : ''));
+    hostEl('winnersList').innerHTML = w.length ? w.map(function(x, i){
+      return '<li><span class="pl">' + ordinal(i + 1) + '</span><span>Card #' + x.card + ' <span class="a" style="opacity:.65;">&middot; song #' + x.song + (x.title ? ' &mdash; ' + escapeHtml(x.title) : '') + '</span></span><button class="x" type="button" data-rm="' + i + '" title="Remove">&times;</button></li>';
+    }).join('') : '<li><span class="a" style="opacity:.65;">No winners recorded yet.</span></li>';
+    var done = hostEl('winnersDone');
+    done.style.display = winnersFull() ? 'block' : 'none';
+    done.textContent = winnersFull() ? 'All ' + L + ' winner' + (L === 1 ? '' : 's') + ' found \u2014 this round is complete.' : '';
+    hostEl('winnersClearBtn').style.display = w.length ? 'inline-block' : 'none';
+  }
+
   function verifyCard(num, celebrate){
     var out = hostEl('verifyResult');
     var cards = document.querySelectorAll('.bingo-card');
@@ -2152,11 +2265,19 @@
       if(missing === 0){ winLines.push(L.name); L.idx.forEach(function(i){ winIdx[i] = true; }); }
       else if(missing < best){ best = missing; }
     });
-    if(celebrate && winLines.length && settings.celebrate) sendCelebration(num);
+    var wi = winLines.length ? findWinner(num) : -1;
+    var placeTxt = wi > -1 ? ordinal(wi + 1) + ' place' : (winnersFull() ? '' : ordinal((game.winners || []).length + 1) + ' place');
+    if(celebrate && winLines.length && settings.celebrate && !(wi < 0 && winnersFull())) sendCelebration(num, placeTxt);
     var calledCount = states.filter(function(s){ return s.called && !s.free; }).length;
     var total = states.filter(function(s){ return !s.free; }).length;
+    var actions = '';
+    if(winLines.length){
+      if(wi > -1) actions = '<div class="verify-actions"><span class="verify-note">Already recorded as <strong>' + ordinal(wi + 1) + ' place</strong>.</span></div>';
+      else if(winnersFull()) actions = '<div class="verify-actions"><span class="verify-note">All ' + winnerLimit() + ' winner' + (winnerLimit() === 1 ? '' : 's') + ' are already recorded for this round.</span></div>';
+      else actions = '<div class="verify-actions"><button class="host-btn" type="button" data-record="' + num + '">Record as ' + ordinal((game.winners || []).length + 1) + ' place</button></div>';
+    }
     var head = winLines.length
-      ? '<div class="verify-win">BINGO! &mdash; '+winLines.join(', ')+'</div>'
+      ? '<div class="verify-win">BINGO! &mdash; '+winLines.join(', ')+'</div>' + actions
       : '<div class="verify-no">Not a winner yet for '+escapeHtml(currentPattern().name)+' &mdash; closest is '+best+' square'+(best===1?'':'s')+' away.</div>';
     var grid = states.map(function(s, i){
       var cls = 'vc-cell' + (s.free ? ' free' : '') + (s.called && !s.free ? ' called' : '') + (winIdx[i] ? ' win' : '');
@@ -2210,6 +2331,7 @@
     hostEl('upNextList').innerHTML = upHtml || '<li style="list-style:none; font-weight:400; opacity:0.7; color:inherit;">No more songs in the queue.</li>';
     hostEl('hostOnlyCardsRow').style.display = hasCards() ? 'flex' : 'none';
     hostEl('hostOnlyCardsToggle').checked = !!settings.hostOnlyCardSongs;
+    renderWinners();
     if(verifyShownFor) verifyCard(verifyShownFor);
     broadcastDisplay();
   }
@@ -2253,6 +2375,7 @@
   function hostNextRound(){
     if(playback.playing) pausePlayback(false);
     game.history = (game.history || []).concat(game.called);
+    game.winners = [];
     game.called = [];
     game.queue = [];
     game.round = (game.round || 1) + 1;
@@ -2287,7 +2410,7 @@
     clearTimeout(newGameTimer);
     resetNewGameBtn();
     if(playback.playing) pausePlayback(false);
-    game = { queue: [], called: [], history: [], round: 1 };
+    game = { queue: [], called: [], history: [], round: 1, winners: [] };
     revealed = false;
     timerReset();
     playback.loadedTrackId = '';
@@ -2318,6 +2441,10 @@
     hostEl('hostRoundName').value = settings.roundName || '';
     hostEl('hostHideAnswerToggle').checked = !!settings.hostHideAnswer;
     hostEl('hostDisplayCurrentToggle').checked = !!settings.displayShowCurrent;
+    hostEl('hostDisplayWinnersToggle').checked = settings.displayShowWinners !== false;
+    syncThemeUi();
+    hostEl('hostWinnersSelect').value = String(winnerLimit());
+    if(!hostEl('hostWinnersSelect').value) hostEl('hostWinnersSelect').value = '0';
     renderHostRounds();
   }
   function openHost(){
@@ -2673,6 +2800,53 @@
     var s = Math.ceil(ms / 1000);
     return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
   }
+  /* ---- seek bar ---- */
+  var seekDragging = false;
+  function curPos(){
+    var p = playback.posBase + (playback.playing ? Date.now() - playback.posAt : 0);
+    return Math.max(0, playback.posDur ? Math.min(p, playback.posDur) : p);
+  }
+  function updateSeek(){
+    var sl = hostEl('seekSlider'); if(!sl) return;
+    var cur = currentTrack();
+    var ready = !!(settings.hostPlayback && cur && playback.loadedTrackId === cur.id && playback.posDur > 0);
+    sl.disabled = !ready;
+    hostEl('seekBackBtn').disabled = hostEl('seekFwdBtn').disabled = !ready;
+    if(!ready){ if(!seekDragging){ sl.value = 0; hostEl('seekPos').textContent = '0:00'; } hostEl('seekDur').textContent = playback.posDur && cur && playback.loadedTrackId === cur.id ? fmtClock(playback.posDur) : '0:00'; return; }
+    hostEl('seekDur').textContent = fmtClock(playback.posDur);
+    if(seekDragging) return;
+    var pos = curPos();
+    sl.value = Math.round(pos / playback.posDur * 1000);
+    hostEl('seekPos').textContent = fmtClock(pos);
+  }
+  function seekTo(ms){
+    var dev = deviceForPlayback();
+    if(!dev || !playback.posDur) return;
+    ms = Math.round(Math.max(0, Math.min(ms, playback.posDur - 1500)));
+    var wasPlaying = playback.playing;
+    spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/seek?position_ms=' + ms + '&device_id=' + encodeURIComponent(dev)).then(function(res){
+      if(!res.ok){ setHostMsg(describePlayError(playError(res)), 'warn'); return; }
+      playback.posBase = ms; playback.posAt = Date.now();
+      updateSeek();
+    }).catch(function(err){ setHostMsg(describePlayError(err), 'warn'); });
+    playback.posBase = ms; playback.posAt = Date.now();   // optimistic, so the bar doesn't jump back while Spotify answers
+    if(!wasPlaying) updateSeek();
+  }
+  function initSeek(){
+    var sl = hostEl('seekSlider');
+    sl.addEventListener('input', function(){
+      seekDragging = true;
+      hostEl('seekPos').textContent = fmtClock(sl.value / 1000 * playback.posDur);
+    });
+    sl.addEventListener('change', function(){
+      var ms = sl.value / 1000 * playback.posDur;
+      seekDragging = false;
+      seekTo(ms);
+    });
+    hostEl('seekBackBtn').onclick = function(){ seekTo(curPos() - 10000); };
+    hostEl('seekFwdBtn').onclick = function(){ seekTo(curPos() + 10000); };
+    setInterval(updateSeek, 250);
+  }
   function updateCountdown(text){ hostEl('clipCountdown').textContent = text || ''; }
   function updatePlayButton(){
     hostEl('hostPlayPauseBtn').innerHTML = playback.playing ? '&#10074;&#10074; Pause' : '&#9654; Play';
@@ -2756,6 +2930,10 @@
         else setVol(base);
         playback.playing = true;
         playback.loadedTrackId = cur.id;
+        playback.loadedUri = uri;
+        playback.posBase = playback.lastStartMs || 0; playback.posAt = Date.now();
+        playback.posDur = cur.durationMs || 0;
+        if(!playback.posDur){ getDuration(cur, uri).then(function(d){ if(playback.loadedTrackId === cur.id) playback.posDur = d || 180000; }); }
         updatePlayButton();
         setHostMsg(playback.lastStartMs > 0 ? 'Started at ' + fmtClock(playback.lastStartMs) + ' into the song' : 'Started from the beginning', 'ok');
         startClip((settings.clipSeconds || 0) * 1000);
@@ -2769,6 +2947,7 @@
     });
   }
   function pausePlayback(auto){
+    playback.posBase = curPos(); playback.posAt = Date.now();
     if(playback.clipTicker){
       playback.clipRemainingMs = Math.max(0, playback.clipEndsAt - Date.now());
       stopClipTicker();
@@ -2791,6 +2970,7 @@
     if(playback.loadedTrackId !== cur.id || !dev){ playCurrent(); return; }
     spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(dev)).then(function(res){
       if(!res.ok){ setHostMsg(describePlayError(playError(res)), 'warn'); return; }
+      playback.posAt = Date.now();
       playback.playing = true;
       updatePlayButton();
       if(playback.clipRemainingMs > 0) startClip(playback.clipRemainingMs);
@@ -2979,8 +3159,8 @@
 
   /* ---- winner celebration ---- */
   var EVENT_KEY = 'mb_display_event';
-  function sendCelebration(card){
-    var ev = { event: 'celebrate', card: card, t: Date.now(), sound: settings.celebrateSound !== false };
+  function sendCelebration(card, place){
+    var ev = { event: 'celebrate', card: card, place: place || '', t: Date.now(), sound: settings.celebrateSound !== false };
     try{ localStorage.setItem(EVENT_KEY, JSON.stringify(ev)); }catch(e){}
     try{ if(displayChannel) displayChannel.postMessage(ev); }catch(e){}
   }
@@ -3059,7 +3239,7 @@
   function showCelebration(ev){
     if(!ev || ev.t === lastEventT) return;
     lastEventT = ev.t;
-    hostEl('dvCelebrateCard').textContent = ev.card ? 'Card #' + ev.card : '';
+    hostEl('dvCelebrateCard').textContent = ev.card ? 'Card #' + ev.card + (ev.place ? ' \u00b7 ' + ev.place : '') : '';
     hostEl('dvCelebrate').classList.add('show');
     sfx.on = ev.sound !== false;
     if(sfx.on){ sfxInit(); try{ if(sfx.master) sfx.master.gain.setValueAtTime(0.7, sfx.ctx.currentTime); }catch(e){} sfxFanfare(); sfxApplause(); }
@@ -3072,6 +3252,164 @@
   var DISPLAY_KEY = 'mb_display_state';
   var displayChannel = null;
   try{ if(window.BroadcastChannel) displayChannel = new BroadcastChannel('mb_display'); }catch(e){}
+  /* ---- projector colors ---- */
+  var DV_THEMES = {
+    classic:   { name: 'Classic gold',  bg: '#16141c', panel: '#1e1b26', accent: '#e8b94e', text: '#ece6d6' },
+    neon:      { name: 'Neon night',    bg: '#0a0c1c', panel: '#151a38', accent: '#2ff3e0', text: '#f2f6ff' },
+    party:     { name: 'Hot pink party', bg: '#1b0a26', panel: '#2c1344', accent: '#ff4d9d', text: '#fff0fa' },
+    halloween: { name: 'Halloween',     bg: '#110a05', panel: '#22140a', accent: '#ff8a1f', text: '#f6ead8' },
+    holiday:   { name: 'Holiday',       bg: '#0c2016', panel: '#143321', accent: '#ff5a5f', text: '#f2f7ee' },
+    ocean:     { name: 'Ocean',         bg: '#08182b', panel: '#0f2a47', accent: '#4cc9f0', text: '#e8f4ff' },
+    light:     { name: 'Bright (light)', bg: '#f6f1e6', panel: '#ffffff', accent: '#c2410c', text: '#201b28' }
+  };
+  function dvThemeNow(){
+    var t = settings.displayTheme || {};
+    var base = DV_THEMES[t.preset] || (t.preset === 'custom' ? null : DV_THEMES.classic);
+    var d = DV_THEMES.classic;
+    var sc = settings.displayScene || 'auto';
+    var scene = sc === 'snow' ? 'snow' : (sc === 'none' ? '' : (t.preset === 'holiday' ? 'snow' : ''));
+    return base ? { preset: t.preset, bg: base.bg, panel: base.panel, accent: base.accent, text: base.text, scene: scene }
+                : { preset: 'custom', bg: t.bg || d.bg, panel: t.panel || d.panel, accent: t.accent || d.accent, text: t.text || d.text, scene: scene };
+  }
+  function inkFor(hex){
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if(!m) return '#1b1710';
+    var n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function lin(c){ c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    var L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    return L > 0.35 ? '#1b1710' : '#ffffff';
+  }
+  function applyDvTheme(th){
+    if(!th) return;
+    var v = hostEl('displayView'); if(!v) return;
+    v.style.setProperty('--bg', th.bg);
+    v.style.setProperty('--bg-raised', th.panel);
+    v.style.setProperty('--gold', th.accent);
+    v.style.setProperty('--gold-ink', inkFor(th.accent));
+    v.style.setProperty('--dv-text', th.text);
+    v.style.setProperty('--line-dark', 'color-mix(in srgb, ' + th.text + ' 14%, transparent)');
+    v.style.background = th.bg;
+    v.style.color = th.text;
+    FX_COLORS[0] = th.accent;
+    setAmbient(th.scene, th);
+  }
+  /* ---- ambient background (falling snow + Christmas trees) ---- */
+  var amb = { raf: 0, on: false, flakes: [], trees: [], w: 0, h: 0, last: 0, canvas: null, ctx: null, dark: true };
+  function ambBuild(){
+    var c = amb.canvas, dpr = Math.min(2, window.devicePixelRatio || 1);
+    amb.w = window.innerWidth; amb.h = window.innerHeight;
+    c.width = amb.w * dpr; c.height = amb.h * dpr;
+    amb.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = Math.round(amb.w * amb.h / 9000);
+    amb.flakes = [];
+    for(var i = 0; i < n; i++){
+      amb.flakes.push({ x: Math.random() * amb.w, y: Math.random() * amb.h, r: 1.2 + Math.random() * 3.2, v: 25 + Math.random() * 55, ph: Math.random() * 6.28, sw: 8 + Math.random() * 22 });
+    }
+    amb.trees = [];
+    var count = Math.max(5, Math.round(amb.w / 170));
+    for(var t = 0; t < count; t++){
+      var big = Math.random() < 0.4;
+      var th = amb.h * (big ? 0.2 + Math.random() * 0.08 : 0.1 + Math.random() * 0.07);
+      amb.trees.push({ x: (t + 0.2 + Math.random() * 0.6) / count * amb.w, h: th, w: th * 0.62, lights: [] });
+      var tr = amb.trees[t];
+      for(var k = 0; k < 9; k++){
+        var f = 0.15 + Math.random() * 0.8;            // how far down the tree
+        tr.lights.push({ f: f, o: (Math.random() - 0.5) * 0.8 * f, c: ['#ff5a5f', '#ffd166', '#4cc9f0', '#ffffff', '#ff9ff3'][k % 5], ph: Math.random() * 6.28 });
+      }
+    }
+  }
+  function ambTree(ctx, tr, now){
+    var base = amb.h + 4, x = tr.x, h = tr.h, w = tr.w;
+    ctx.fillStyle = 'rgba(94,60,30,0.75)';
+    ctx.fillRect(x - w * 0.05, base - h * 0.12, w * 0.1, h * 0.12);
+    var tiers = 3;
+    for(var i = 0; i < tiers; i++){
+      var top = base - h * 0.12 - h * 0.88 * ((i + 1) / tiers) * 0.98 + h * 0.06 * (tiers - i - 1) * 0;
+      var bot = base - h * 0.12 - h * 0.88 * (i / tiers) * 0.9;
+      var half = w * 0.5 * (1 - i * 0.22);
+      ctx.fillStyle = i % 2 ? 'rgba(24,110,58,0.82)' : 'rgba(18,92,48,0.88)';
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half, bot); ctx.lineTo(x - half, bot); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';            // snow on the branches
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half * 0.28, top + (bot - top) * 0.26); ctx.lineTo(x - half * 0.28, top + (bot - top) * 0.26); ctx.closePath(); ctx.fill();
+    }
+    var topY = base - h;
+    ctx.fillStyle = '#ffd166';                              // star
+    ctx.beginPath();
+    for(var s2 = 0; s2 < 10; s2++){
+      var rr = s2 % 2 ? h * 0.025 : h * 0.06, a = -Math.PI / 2 + s2 * Math.PI / 5;
+      ctx[s2 ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, topY + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+    tr.lights.forEach(function(L){                          // twinkling lights
+      var ly = topY + h * 0.1 + L.f * h * 0.8;
+      var lx = x + L.o * w * (0.5 + L.f * 0.5);
+      var a = 0.55 + 0.45 * Math.sin(now / 520 + L.ph);
+      ctx.globalAlpha = a; ctx.fillStyle = L.c;
+      ctx.beginPath(); ctx.arc(lx, ly, Math.max(2, h * 0.016), 0, 6.283); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+  function ambFrame(now){
+    if(!amb.on) return;
+    var dt = Math.min(0.05, (now - (amb.last || now)) / 1000); amb.last = now;
+    var ctx = amb.ctx;
+    ctx.clearRect(0, 0, amb.w, amb.h);
+    amb.trees.forEach(function(tr){ ctx.globalAlpha = 0.5; ambTree(ctx, tr, now); });
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = amb.dark ? 'rgba(255,255,255,0.85)' : 'rgba(120,150,190,0.8)';
+    amb.flakes.forEach(function(f){
+      f.y += f.v * dt; f.ph += dt;
+      var x = f.x + Math.sin(f.ph * 0.9) * f.sw;
+      if(f.y > amb.h + 6){ f.y = -6; f.x = Math.random() * amb.w; }
+      ctx.globalAlpha = 0.45 + f.r / 8;
+      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.283); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    amb.raf = requestAnimationFrame(ambFrame);
+  }
+  function setAmbient(scene, th){
+    amb.canvas = amb.canvas || hostEl('dvAmbient');
+    if(!amb.canvas) return;
+    if(scene !== 'snow'){
+      amb.on = false; cancelAnimationFrame(amb.raf);
+      if(amb.ctx) amb.ctx.clearRect(0, 0, amb.w, amb.h);
+      amb.canvas.style.display = 'none';
+      return;
+    }
+    amb.canvas.style.display = 'block';
+    var m = /^#?([0-9a-f]{6})$/i.exec(th && th.bg || ''), n = m ? parseInt(m[1], 16) : 0;
+    amb.dark = (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 140;
+    if(!amb.ctx){
+      amb.ctx = amb.canvas.getContext('2d');
+      window.addEventListener('resize', function(){ if(amb.on) ambBuild(); });
+    }
+    if(!amb.on){ amb.on = true; amb.last = 0; ambBuild(); amb.raf = requestAnimationFrame(ambFrame); }
+  }
+  function syncThemeUi(){
+    var th = dvThemeNow();
+    var sel = hostEl('hostThemeSelect');
+    if(!sel.options.length){
+      sel.innerHTML = Object.keys(DV_THEMES).map(function(k){ return '<option value="' + k + '">' + DV_THEMES[k].name + '</option>'; }).join('') + '<option value="custom">Custom colors</option>';
+    }
+    sel.value = th.preset;
+    hostEl('hostSceneSelect').value = settings.displayScene || 'auto';
+    hostEl('hostThemeBg').value = th.bg; hostEl('hostThemePanel').value = th.panel;
+    hostEl('hostThemeAccent').value = th.accent; hostEl('hostThemeText').value = th.text;
+    var pv = hostEl('hostThemePreview');
+    pv.style.background = th.bg; pv.style.color = th.text;
+    hostEl('tpTitle').style.color = th.accent;
+    hostEl('tpPanel').style.background = th.panel;
+    hostEl('tpAccent').style.background = th.accent; hostEl('tpAccent').style.color = inkFor(th.accent);
+  }
+  function initThemeUi(){
+    hostEl('hostThemeSelect').onchange = function(e){ settings.displayTheme = { preset: e.target.value }; if(e.target.value === 'custom'){ var d = dvThemeNow(); settings.displayTheme = { preset: 'custom', bg: d.bg, panel: d.panel, accent: d.accent, text: d.text }; } saveState(); syncThemeUi(); broadcastDisplay(); };
+    function fromInputs(){
+      settings.displayTheme = { preset: 'custom', bg: hostEl('hostThemeBg').value, panel: hostEl('hostThemePanel').value, accent: hostEl('hostThemeAccent').value, text: hostEl('hostThemeText').value };
+      saveState(); syncThemeUi(); broadcastDisplay();
+    }
+    ['hostThemeBg', 'hostThemePanel', 'hostThemeAccent', 'hostThemeText'].forEach(function(id){ hostEl(id).oninput = fromInputs; });
+    hostEl('hostSceneSelect').onchange = function(e){ settings.displayScene = e.target.value; saveState(); broadcastDisplay(); };
+    hostEl('hostThemeResetBtn').onclick = function(){ settings.displayTheme = { preset: 'classic' }; settings.displayScene = 'auto'; saveState(); syncThemeUi(); broadcastDisplay(); };
+  }
   function displayState(){
     var cur = currentTrack();
     var p = currentPattern();
@@ -3082,6 +3420,9 @@
       showCurrent: !!(settings.displayShowCurrent || revealed),
       current: cur ? { title: cur.title, artist: cur.artist } : null,
       previous: prev,
+      theme: dvThemeNow(),
+      winners: settings.displayShowWinners !== false ? (game.winners || []).map(function(x, i){ return { place: i + 1, card: x.card }; }) : [],
+      winnerLimit: winnerLimit(),
       timer: settings.timerOnDisplay ? { running: timer.running, endsAt: timer.endsAt, remainingMs: timer.remainingMs, total: timer.total } : null
     };
   }
@@ -3104,6 +3445,7 @@
   function renderDisplay(st){
     if(!st) return;
     dvTimerState = st.timer || null;
+    applyDvTheme(st.theme);
     updateDvTimer();
     hostEl('dvRound').textContent = st.round || 'Music Bingo';
     hostEl('dvCount').textContent = st.count + ' song' + (st.count === 1 ? '' : 's') + ' played · ' + st.left + ' to go';
@@ -3132,6 +3474,11 @@
       now.className = 'dv-now';
       now.innerHTML = '<div class="n">Song #' + st.count + '</div><div class="t">♪ Now playing…</div><div class="a">Check your card</div>';
     }
+    var dw = hostEl('dvWinners'), ws = st.winners || [], wl = st.winnerLimit || 0;
+    if(ws.length){
+      dw.style.display = 'block';
+      dw.innerHTML = '<div class="h">Winners</div>' + ws.map(function(x){ return '<div class="w"><b>' + ordinal(x.place) + '</b>Card #' + x.card + '</div>'; }).join('') + (wl && ws.length >= wl ? '<div class="done">Round complete!</div>' : '');
+    } else { dw.style.display = 'none'; dw.innerHTML = ''; }
     hostEl('dvList').innerHTML = (st.previous || []).map(function(t){
       return '<li><strong>' + escapeHtml(t.title) + '</strong>' + (t.artist ? ' <span class="a">— ' + escapeHtml(t.artist) + '</span>' : '') + '</li>';
     }).join('') || '<li><span class="a">Nothing yet</span></li>';
@@ -3189,6 +3536,8 @@
     hostEl('hostUndoBtn').onclick = hostUndo;
     hostEl('hostPlayPauseBtn').onclick = togglePlayback;
     hostEl('hostReplayBtn').onclick = function(){ activateAudio(); if(currentTrack()) playCurrent(); };
+    initSeek();
+    initThemeUi();
     hostEl('hostNewSpotBtn').onclick = function(){ activateAudio(); if(currentTrack()) playCurrent(true); };
     hostEl('hostStartSelect').onchange = function(e){ settings.startMode = e.target.value; saveState(); };
     renderPatternSelect();
@@ -3209,6 +3558,11 @@
     hostEl('hostRoundName').oninput = function(e){ settings.roundName = e.target.value; saveState(); broadcastDisplay(); };
     document.querySelectorAll('[data-preset]').forEach(function(b){ b.onclick = function(){ applyPreset(b.getAttribute('data-preset')); }; });
     hostEl('hostHideAnswerToggle').onchange = function(e){ settings.hostHideAnswer = e.target.checked; saveState(); renderHost(); };
+    hostEl('hostWinnersSelect').onchange = function(e){ settings.winnerLimit = parseInt(e.target.value, 10) || 0; saveState(); renderHost(); };
+    hostEl('hostDisplayWinnersToggle').onchange = function(e){ settings.displayShowWinners = e.target.checked; saveState(); broadcastDisplay(); };
+    hostEl('winnersClearBtn').onclick = function(){ game.winners = []; saveGame(); renderHost(); };
+    hostEl('winnersList').addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-rm]') : null; if(b) removeWinner(parseInt(b.getAttribute('data-rm'), 10)); });
+    hostEl('verifyResult').addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-record]') : null; if(b) recordWinner(parseInt(b.getAttribute('data-record'), 10)); });
     hostEl('hostDisplayCurrentToggle').onchange = function(e){ settings.displayShowCurrent = e.target.checked; saveState(); broadcastDisplay(); };
     hostEl('hostRevealBtn').onclick = function(){ revealed = true; renderHost(); };
     document.querySelectorAll('[data-extend]').forEach(function(b){ b.onclick = function(){ extendSong(parseInt(b.getAttribute('data-extend'), 10)); }; });
@@ -3274,7 +3628,7 @@
      ===================================================================== */
   var rounds = [];          // [{id, name, songs, cards, savedAt}] in play order
   var activeRoundId = '';
-  var ROUND_SETTING_KEYS = ['letters','fields','mode','singleField','freeSpace','freeText','freeSpacePosition','fontMode','fixedFontSize','winPattern','roundName','clipSeconds','startMode','timerSeconds'];
+  var ROUND_SETTING_KEYS = ['letters','fields','mode','singleField','freeSpace','freeText','freeSpacePosition','fontMode','fixedFontSize','winPattern','roundName','clipSeconds','startMode','timerSeconds','winnerLimit','displayTheme','displayScene'];
   function roundKey(id){ return 'mb_round_' + id; }
   function findRound(id){ for(var i=0;i<rounds.length;i++){ if(rounds[i].id === id) return rounds[i]; } return null; }
   function roundIndex(id){ for(var i=0;i<rounds.length;i++){ if(rounds[i].id === id) return i; } return -1; }
@@ -3321,7 +3675,9 @@
     var id = existing ? existing.id : uid();
     kv.set(roundKey(id), JSON.stringify(data)).then(function(){ return kv.get(roundKey(id)); }).then(function(v){
       if(!v){ roundsMsg('Your browser couldn\'t store this round (storage may be full). Export your rounds, delete some and try again.', 'warn'); return; }
-      var meta = { id: id, name: name, songs: data.pool.length, cards: data.cards.length, savedAt: Date.now() };
+      var typedFolder = document.getElementById('roundFolderInput').value;
+      var folder = typedFolder.trim() !== '' ? canonFolder(typedFolder) : (existing ? folderOf(existing) : '');
+      var meta = { id: id, name: name, songs: data.pool.length, cards: data.cards.length, savedAt: Date.now(), folder: folder };
       if(existing){ rounds[roundIndex(id)] = meta; } else { rounds.push(meta); }
       activeRoundId = id;
       kv.set('mb_active_round', id);
@@ -3349,13 +3705,14 @@
       if(document.fonts && document.fonts.ready){ document.fonts.ready.then(applyFontToAllCards); }
       showCardUi(data.cards.length, ' &middot; round: ' + escapeHtml(data.name || ''));
       var nextRound = (game.round || 1) + (game.called.length ? 1 : 0);
-      game = { queue: [], called: [], history: [], round: nextRound };
+      game = { queue: [], called: [], history: [], round: nextRound, winners: [] };
       revealed = false; verifyShownFor = null;
       hostEl('verifyResult').innerHTML = '';
       timerReset();
       playback.loadedTrackId = '';
       activeRoundId = id;
       document.getElementById('roundNameInput').value = data.name || '';
+      var lr = findRound(id); document.getElementById('roundFolderInput').value = lr ? folderOf(lr) : '';
       kv.set('mb_active_round', id);
       saveState(); saveCardsSoon();
       reconcileGame();
@@ -3373,10 +3730,47 @@
     saveRoundsIndex(); renderRoundsList(); renderHostRounds();
     roundsMsg('Round deleted.', 'ok');
   }
-  function moveRound(i, d){
-    var j = i + d; if(j < 0 || j >= rounds.length) return;
-    var t = rounds[i]; rounds[i] = rounds[j]; rounds[j] = t;
+  function folderOf(r){ return (r && r.folder) ? r.folder : ''; }
+  function cleanFolder(v){ return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 30); }
+  function folderNames(){
+    var seen = {}, out = [];
+    rounds.forEach(function(r){ var f = folderOf(r); if(f && !seen[f.toLowerCase()]){ seen[f.toLowerCase()] = 1; out.push(f); } });
+    return out.sort(function(x, y){ return x.toLowerCase() < y.toLowerCase() ? -1 : 1; });
+  }
+  function canonFolder(v){            // reuse an existing folder's spelling so "80s night" and "80s Night" are one folder
+    v = cleanFolder(v); if(!v) return '';
+    var names = folderNames();
+    for(var i = 0; i < names.length; i++){ if(names[i].toLowerCase() === v.toLowerCase()) return names[i]; }
+    return v;
+  }
+  function siblingsOf(r){ var f = folderOf(r); return rounds.filter(function(x){ return folderOf(x) === f; }); }
+  function moveRound(id, d){
+    var r = findRound(id); if(!r) return;
+    var sibs = siblingsOf(r), k = sibs.indexOf(r), o = sibs[k + d];
+    if(!o) return;
+    var i = rounds.indexOf(r), j = rounds.indexOf(o);
+    rounds[i] = o; rounds[j] = r;
     saveRoundsIndex(); renderRoundsList(); renderHostRounds();
+  }
+  function setRoundFolder(id){
+    var r = findRound(id); if(!r) return;
+    var names = folderNames();
+    var v = window.prompt('Folder for "' + r.name + '"' + (names.length ? '\nExisting folders: ' + names.join(', ') : '') + '\n\nLeave empty to remove it from its folder.', folderOf(r));
+    if(v === null) return;
+    r.folder = canonFolder(v);
+    saveRoundsIndex(); renderRoundsList(); renderHostRounds();
+    roundsMsg('Moved &ldquo;' + escapeHtml(r.name) + '&rdquo; to ' + (r.folder ? '&ldquo;' + escapeHtml(r.folder) + '&rdquo;' : 'no folder') + '.', 'ok');
+  }
+  function renderFolderUi(){
+    var names = folderNames();
+    var dl = document.getElementById('roundFolderList');
+    dl.innerHTML = names.map(function(n){ return '<option value="' + escapeHtml(n) + '"></option>'; }).join('');
+    var sel = document.getElementById('roundFolderFilter'), cur = sel.value || '*';
+    var hasUnfiled = rounds.some(function(r){ return !folderOf(r); });
+    sel.innerHTML = '<option value="*">All folders</option>' + names.map(function(n){ return '<option value="f:' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('') + (names.length && hasUnfiled ? '<option value="">No folder</option>' : '');
+    sel.value = cur; if(sel.value !== cur) sel.value = '*';
+    sel.style.display = names.length ? '' : 'none';
+    document.getElementById('roundsFilterRow').style.display = rounds.length > 3 || names.length ? 'flex' : 'none';
   }
   function renderRoundsList(){
     var ul = document.getElementById('roundsList');
@@ -3385,37 +3779,76 @@
     var act = findRound(activeRoundId);
     upd.style.display = act ? 'block' : 'none';
     if(act) upd.textContent = 'Update “' + act.name + '” with current songs & cards';
-    rounds.forEach(function(r, i){
-      var li = document.createElement('li');
-      li.className = 'round-item' + (r.id === activeRoundId ? ' active' : '');
-      li.innerHTML = '<div><div class="ri-name">' + (i + 1) + '. ' + escapeHtml(r.name) + (r.id === activeRoundId ? ' (loaded)' : '') + '</div><div class="ri-meta">' + r.songs + ' songs &middot; ' + r.cards + ' cards</div></div>' +
-        '<div class="ri-actions"><button type="button" data-a="up"' + (i === 0 ? ' disabled' : '') + ' title="Move earlier">&uarr;</button>' +
-        '<button type="button" data-a="down"' + (i === rounds.length - 1 ? ' disabled' : '') + ' title="Move later">&darr;</button>' +
-        '<button type="button" data-a="load">Load</button><button type="button" class="danger" data-a="del">Delete</button></div>';
-      li.querySelector('[data-a="up"]').onclick = function(){ moveRound(i, -1); };
-      li.querySelector('[data-a="down"]').onclick = function(){ moveRound(i, 1); };
-      li.querySelector('[data-a="load"]').onclick = function(){ loadRound(r.id); };
-      var del = li.querySelector('[data-a="del"]'), t = null;
-      del.onclick = function(){
-        if(!del.dataset.armed){
-          del.dataset.armed = '1'; del.textContent = 'Sure?';
-          t = setTimeout(function(){ delete del.dataset.armed; del.textContent = 'Delete'; }, 3000);
-        } else { clearTimeout(t); deleteRound(r.id); }
-      };
-      ul.appendChild(li);
+    renderFolderUi();
+    var q = document.getElementById('roundSearch').value.trim().toLowerCase();
+    var fsel = document.getElementById('roundFolderFilter').value;
+    var names = folderNames();
+    var groups = [];
+    if(fsel === '*'){ names.forEach(function(n){ groups.push(n); }); groups.push(''); }
+    else if(fsel === ''){ groups.push(''); }
+    else { groups.push(fsel.slice(2)); }
+    var shown = 0;
+    groups.forEach(function(g){
+      var sibs = rounds.filter(function(x){ return folderOf(x) === g; });
+      var items = sibs.filter(function(r){ return !q || r.name.toLowerCase().indexOf(q) > -1; });
+      if(!items.length) return;
+      if(names.length){
+        var h = document.createElement('li'); h.className = 'round-folder'; h.textContent = g || 'No folder'; ul.appendChild(h);
+      }
+      items.forEach(function(r){
+        shown++;
+        var k = sibs.indexOf(r);
+        var li = document.createElement('li');
+        li.className = 'round-item' + (r.id === activeRoundId ? ' active' : '');
+        li.innerHTML = '<div><div class="ri-name">' + (k + 1) + '. ' + escapeHtml(r.name) + (r.id === activeRoundId ? ' (loaded)' : '') + '</div><div class="ri-meta">' + r.songs + ' songs &middot; ' + r.cards + ' cards</div></div>' +
+          '<div class="ri-actions"><button type="button" data-a="up"' + (k === 0 ? ' disabled' : '') + ' title="Move earlier">&uarr;</button>' +
+          '<button type="button" data-a="down"' + (k === sibs.length - 1 ? ' disabled' : '') + ' title="Move later">&darr;</button>' +
+          '<button type="button" data-a="folder" title="Move to a folder">Folder</button>' +
+          '<button type="button" data-a="load">Load</button><button type="button" class="danger" data-a="del">Delete</button></div>';
+        li.querySelector('[data-a="up"]').onclick = function(){ moveRound(r.id, -1); };
+        li.querySelector('[data-a="down"]').onclick = function(){ moveRound(r.id, 1); };
+        li.querySelector('[data-a="folder"]').onclick = function(){ setRoundFolder(r.id); };
+        li.querySelector('[data-a="load"]').onclick = function(){ loadRound(r.id); };
+        var del = li.querySelector('[data-a="del"]'), t = null;
+        del.onclick = function(){
+          if(!del.dataset.armed){
+            del.dataset.armed = '1'; del.textContent = 'Sure?';
+            t = setTimeout(function(){ delete del.dataset.armed; del.textContent = 'Delete'; }, 3000);
+          } else { clearTimeout(t); deleteRound(r.id); }
+        };
+        ul.appendChild(li);
+      });
     });
+    if(!shown && rounds.length){ var e = document.createElement('li'); e.className = 'ri-meta'; e.textContent = 'No rounds match.'; ul.appendChild(e); }
+  }
+  function nextSavedRound(){
+    var act = findRound(activeRoundId);
+    if(!act) return rounds[0] || null;
+    var sibs = siblingsOf(act);
+    return sibs[sibs.indexOf(act) + 1] || null;
   }
   function renderHostRounds(){
     var wrap = hostEl('hostRoundsWrap');
     if(!wrap) return;
     wrap.style.display = rounds.length ? 'block' : 'none';
     var sel = hostEl('hostRoundSelect');
-    sel.innerHTML = rounds.map(function(r, i){ return '<option value="' + r.id + '">' + (i + 1) + '. ' + escapeHtml(r.name) + '</option>'; }).join('');
+    var names = folderNames();
+    function opt(r, k){ return '<option value="' + r.id + '">' + (k + 1) + '. ' + escapeHtml(r.name) + '</option>'; }
+    var html = '';
+    if(!names.length){ html = rounds.map(function(r, i){ return opt(r, i); }).join(''); }
+    else {
+      names.concat(['']).forEach(function(g){
+        var sibs = rounds.filter(function(x){ return folderOf(x) === g; });
+        if(!sibs.length) return;
+        html += '<optgroup label="' + escapeHtml(g || 'No folder') + '">' + sibs.map(function(r, k){ return opt(r, k); }).join('') + '</optgroup>';
+      });
+    }
+    sel.innerHTML = html;
     if(findRound(activeRoundId)) sel.value = activeRoundId;
-    var idx = roundIndex(activeRoundId);
     var nb = hostEl('hostNextSavedBtn');
-    nb.disabled = rounds.length === 0 || idx >= rounds.length - 1;
-    nb.textContent = (idx >= rounds.length - 1 && idx > -1) ? 'That is the last saved round' : 'Load next saved round ▶';
+    var nxt = nextSavedRound();
+    nb.disabled = rounds.length === 0 || !nxt;
+    nb.textContent = (!nxt && findRound(activeRoundId)) ? 'That is the last saved round' + (names.length && folderOf(findRound(activeRoundId)) ? ' in this folder' : '') : 'Load next saved round ▶';
   }
   function armedAction(btn, fn){
     if(game.called.length > 0 && !btn.dataset.armed){
@@ -3430,7 +3863,7 @@
   function exportRounds(){
     if(!rounds.length){ roundsMsg('No saved rounds to export yet.', 'warn'); return; }
     Promise.all(rounds.map(function(r){
-      return kv.get(roundKey(r.id)).then(function(v){ var d = null; try{ d = JSON.parse(v); }catch(e){} return { id: r.id, name: r.name, savedAt: r.savedAt, data: d }; });
+      return kv.get(roundKey(r.id)).then(function(v){ var d = null; try{ d = JSON.parse(v); }catch(e){} return { id: r.id, name: r.name, folder: folderOf(r), savedAt: r.savedAt, data: d }; });
     })).then(function(list){
       var payload = { app: 'music-bingo', v: 1, exportedAt: new Date().toISOString(), customPatterns: settings.customPatterns || [], rounds: list.filter(function(x){ return x.data; }) };
       var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
@@ -3457,7 +3890,7 @@
         chain = chain.then(function(){
           var id = findRound(r.id) ? uid() : (r.id || uid());
           return kv.set(roundKey(id), JSON.stringify(r.data)).then(function(){
-            rounds.push({ id: id, name: r.name || r.data.name || 'Imported round', songs: r.data.pool.length, cards: r.data.cards.length, savedAt: r.savedAt || Date.now() });
+            rounds.push({ id: id, name: r.name || r.data.name || 'Imported round', songs: r.data.pool.length, cards: r.data.cards.length, savedAt: r.savedAt || Date.now(), folder: canonFolder(r.folder) });
             added++;
           });
         });
@@ -3470,6 +3903,8 @@
     fr.readAsText(file);
   }
   function initRounds(){
+    document.getElementById('roundSearch').oninput = renderRoundsList;
+    document.getElementById('roundFolderFilter').onchange = renderRoundsList;
     document.getElementById('saveRoundNewBtn').onclick = function(){ saveCurrentRound(true); };
     document.getElementById('saveRoundUpdateBtn').onclick = function(){ saveCurrentRound(false); };
     document.getElementById('exportRoundsBtn').onclick = exportRounds;
@@ -3480,7 +3915,7 @@
       armedAction(hostEl('hostLoadRoundBtn'), function(){ loadRound(id); });
     };
     hostEl('hostNextSavedBtn').onclick = function(){
-      var idx = roundIndex(activeRoundId), nxt = rounds[idx + 1];
+      var nxt = nextSavedRound();
       if(!nxt) return;
       armedAction(hostEl('hostNextSavedBtn'), function(){ loadRound(nxt.id); });
     };
@@ -3604,8 +4039,8 @@
 
   document.getElementById('resetAllBtn').onclick = function(){
     pool = [];
-    settings = { letters:"MUSIC", fields:{title:true,artist:true,album:false}, mode:"single", singleField:"title", freeSpace:true, freeText:"FREE SPACE", freeSpacePosition:"center", fontMode:"auto", fixedFontSize:12, qrUrl:"", qrCaption:"", hostPlayback:false, clipSeconds:0, hostOnlyCardSongs:true, fadeSeconds:0, autoAdvance:false, startMode:'start', winPattern:'line', roundName:'', hostHideAnswer:false, displayShowCurrent:false, timerSeconds:30, timerAuto:false, timerBeep:true, timerOnDisplay:true, customPatterns:[], noRepeatNight:true, celebrate:true, celebrateSound:true };
-    game = { queue: [], called: [], history: [], round: 1 };
+    settings = { letters:"MUSIC", fields:{title:true,artist:true,album:false}, mode:"single", singleField:"title", freeSpace:true, freeText:"FREE SPACE", freeSpacePosition:"center", fontMode:"auto", fixedFontSize:12, qrUrl:"", qrCaption:"", hostPlayback:false, clipSeconds:0, hostOnlyCardSongs:true, fadeSeconds:0, autoAdvance:false, startMode:'start', winPattern:'line', roundName:'', hostHideAnswer:false, displayShowCurrent:false, timerSeconds:30, timerAuto:false, timerBeep:true, timerOnDisplay:true, customPatterns:[], noRepeatNight:true, celebrate:true, celebrateSound:true, winnerLimit:0, displayShowWinners:true, displayTheme:{preset:'classic'}, displayScene:'auto' };
+    game = { queue: [], called: [], history: [], round: 1, winners: [] };
     verifyShownFor = null;
     LOGO_DATA_URL = '';
     QR_DATA_URL = '';
