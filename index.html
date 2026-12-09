@@ -367,7 +367,7 @@
   .dv-winners .w{ font-size:clamp(20px,2.8vw,42px); font-weight:700; margin-top:4px; }
   .dv-winners .w b{ font-family:'Anton',sans-serif; color:var(--gold); margin-right:0.5em; font-weight:400; }
   .dv-winners .done{ margin-top:6px; font-weight:700; color:#6bd96b; font-size:clamp(16px,2vw,30px); }
-  .seek-row{ flex-basis:100%; display:flex; align-items:center; gap:8px; margin-top:4px; }
+  .seek-row{ display:flex; align-items:center; gap:8px; margin:2px 0 10px; }
   .seek-row input[type=range]{ flex:1; min-width:0; accent-color:var(--gold); height:28px; }
   .seek-time{ font-variant-numeric:tabular-nums; font-size:13px; opacity:0.8; min-width:38px; text-align:center; }
   .seek-nudge{ padding:6px 9px; font-size:13px; }
@@ -709,6 +709,13 @@
         <button class="host-btn big" id="hostNextBtn" type="button">Next song &#9654;</button>
         <button class="host-btn" id="hostUndoBtn" type="button">&#8630; Undo last</button>
       </div>
+      <div class="seek-row" id="seekRow" style="display:none;">
+          <button class="host-btn seek-nudge" id="seekBackBtn" type="button" title="Back 10 seconds">&minus;10s</button>
+          <span id="seekPos" class="seek-time">0:00</span>
+          <input type="range" id="seekSlider" min="0" max="1000" value="0" step="1" disabled aria-label="Song position">
+          <span id="seekDur" class="seek-time">0:00</span>
+          <button class="host-btn seek-nudge" id="seekFwdBtn" type="button" title="Forward 10 seconds">+10s</button>
+        </div>
       <div class="host-controls" style="align-items:center; gap:8px;">
         <span class="host-small">Extend song:</span>
         <button class="host-btn" type="button" data-extend="5">+5s</button>
@@ -861,13 +868,6 @@
           <button class="host-btn" id="hostReplayBtn" type="button">&#8635; Replay</button>
           <button class="host-btn" id="hostNewSpotBtn" type="button" title="Replay from a different random point">&#127922; New spot</button>
           <span id="clipCountdown" class="host-small"></span>
-          <div class="seek-row">
-            <button class="host-btn seek-nudge" id="seekBackBtn" type="button" title="Back 10 seconds">&minus;10s</button>
-            <span id="seekPos" class="seek-time">0:00</span>
-            <input type="range" id="seekSlider" min="0" max="1000" value="0" step="1" disabled aria-label="Song position">
-            <span id="seekDur" class="seek-time">0:00</span>
-            <button class="host-btn seek-nudge" id="seekFwdBtn" type="button" title="Forward 10 seconds">+10s</button>
-          </div>
         </div>
       </div>
       <div class="host-box" id="hostOnlyCardsRow" style="display:none;">
@@ -2656,6 +2656,7 @@
     var el = hostEl('hostPlaybackStatus');
     hostEl('hostPlaybackBox').style.display = settings.hostPlayback ? 'block' : 'none';
     hostEl('playbackControls').style.display = settings.hostPlayback ? 'flex' : 'none';
+    hostEl('seekRow').style.display = settings.hostPlayback ? 'flex' : 'none';
     if(!settings.hostPlayback){ el.innerHTML = ''; return; }
     var html = '', authLabel = '';
     if(!playback.connected){ html = '<div class="warn-text">Spotify isn\'t connected yet.</div>'; authLabel = 'Connect Spotify for playback'; }
