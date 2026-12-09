@@ -242,8 +242,8 @@
   }
   .brand-footer img{ width:36px; height:36px; border-radius:2px; }
   .brand-footer .handle{ font-size:10px; color: var(--ink-soft); font-weight:700; letter-spacing:0.02em; }
-  .card-top-row{ display:flex; justify-content:space-between; align-items:center; margin: 12px 2px 0; }
-  .card-number{ font-size:10.5px; color: var(--ink-soft); font-weight:600; letter-spacing:0.05em; }
+  .card-top-row{ display:flex; justify-content:center; align-items:center; margin: 10px 2px 2px; }
+  .card-number{ font-family:'Anton',sans-serif; font-size:34px; line-height:1; color: var(--ink); font-weight:400; letter-spacing:0.06em; border:3px solid var(--ink); border-radius:10px; padding:5px 22px 4px; }
   .player-line{
     display:flex; align-items:center; gap:5px;
     font-size:10px; color: var(--ink);
@@ -1841,11 +1841,7 @@
     var num = document.createElement('div');
     num.className = 'card-number';
     num.textContent = 'CARD #'+cardNum;
-    var playerLine = document.createElement('div');
-    playerLine.className = 'player-line';
-    playerLine.innerHTML = 'Player/Team: <span class="blank"></span>';
     topRow.appendChild(num);
-    topRow.appendChild(playerLine);
     card.appendChild(topRow);
 
     var toolbar = document.createElement('div');
