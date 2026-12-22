@@ -5268,7 +5268,11 @@ function updHostStat(){
 function setupCtlRefresh(){renderCtl();}
 function howOpts(c){
   chkEl(c,'Spin a wheel first to choose how many cards get picked',cfg.cwHowOn,function(v){cfg.cwHowOn=v;saveCfg();setupCtlRefresh();});
-  if(cfg.cwHowOn)fld(c,'Numbers on the how-many wheel (separate with commas)',txtEl(cfg.cwHow,function(v){cfg.cwHow=v;saveCfg();},'1,2,3,4,5'));
+  if(cfg.cwHowOn){
+    var P=[['1,2','1 to 2'],['1,2,3','1 to 3'],['1,2,3,4','1 to 4'],['1,2,3,4,5','1 to 5'],['1,2,3,4,5,6','1 to 6'],['1,2,3,4,5,6,7,8','1 to 8'],['1,2,3,4,5,6,7,8,9,10','1 to 10'],['2,3','2 to 3'],['2,3,4,5','2 to 5'],['3,4,5','3 to 5'],['2,4,6,8,10','2, 4, 6, 8, 10']];
+    if(!P.some(function(x){return x[0]===cfg.cwHow;}))cfg.cwHow='1,2,3,4,5';
+    fld(c,'Numbers on the how-many wheel',selEl(P,cfg.cwHow,function(v){cfg.cwHow=v;saveCfg();}));
+  }
 }
 function renderTiles(){
   var t=$('mgTiles');if(!t)return;t.innerHTML='';
