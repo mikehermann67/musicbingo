@@ -5211,10 +5211,10 @@ function buildSide(){
   var s=$('mgSide');s.innerHTML='';
   s.appendChild(mk('h4','','Phones (optional)'));
   chkEl(s,'Let players join on their phones',cfg.phones,function(v){cfg.phones=v;saveCfg();if(v)startPoll();pub();renderPlayers();});
-  fld(s,'Database URL (your Firebase)',txtEl(cfg.db,function(v){cfg.db=v.trim();saveCfg();},'https://your-project-default-rtdb.firebaseio.com'));
+  fld(s,'Database URL (your Firebase)',txtEl(cfg.db,function(v){cfg.db=v.trim();saveCfg();rcQr();if(cfg.rc){clearTimeout(window.__rcd);window.__rcd=setTimeout(rcStart,900);}},'https://your-project-default-rtdb.firebaseio.com'));
   var r=rowOf(s);r.appendChild(bt('Test connection',testDb));var ms=mk('span','mgh-sm');ms.id='mgTestMsg';r.appendChild(ms);
   var rc=mk('div');s.appendChild(mk('label','','Room code'));
-  var rr=rowOf(s);var ri=txtEl(cfg.room,function(v){cfg.room=v.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);saveCfg();},'',null);ri.style.width='120px';ri.style.textTransform='uppercase';rr.appendChild(ri);
+  var rr=rowOf(s);var ri=txtEl(cfg.room,function(v){cfg.room=v.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);saveCfg();rcQr();},'',null);ri.style.width='120px';ri.style.textTransform='uppercase';rr.appendChild(ri);
   rr.appendChild(bt('New code',function(){cfg.room=rcode();saveCfg();PL={};buildSide();pub();}));
   fld(s,'Short address to show on the TV (optional)',txtEl(cfg.short,function(v){cfg.short=v.trim();saveCfg();},'bandbtrivia.com/play'));
   var r2=rowOf(s);
@@ -5228,8 +5228,7 @@ function buildSide(){
     s.appendChild(mk('div','mgh-sm','Open this link on your phone or tablet, or scan the code. It controls bingo calling and the mini games. Keep the link private; anyone who has it can control the game.'));
     var rq2=rowOf(s);rq2.appendChild(bt('Copy remote link',function(){if(!dbBase(cfg.db,cfg.room)){hostErr('Enter your database URL and room code first');return;}copyTxt(remoteUrl(),'Remote link copied');}));
     rq2.appendChild(bt('New private link',function(){cfg.rcKey=rid();saveCfg();rcStart();buildSide();}));
-    var qc=mk('canvas');qc.width=qc.height=160;qc.style.cssText='background:#fff;border-radius:8px;margin-top:8px';s.appendChild(qc);
-    if(dbBase(cfg.db,cfg.room)&&cfg.rcKey)setTimeout(function(){drawQr(qc,remoteUrl(),160);},0);
+    var qb=mk('div');qb.id='mgRcQr';qb.style.marginTop='8px';s.appendChild(qb);rcQr();
   }
   var h4=mk('h4','','Players on phones');h4.style.marginTop='18px';s.appendChild(h4);
   var pl=mk('div','mgh-note');pl.id='mgPl';s.appendChild(pl);
@@ -5264,6 +5263,14 @@ function updHostCounts(){
 function updHostStat(){
   var s=$('mgHStat');if(!s)return;s.className='';
   s.textContent=G?('On the TV now: '+(TITLES[G.type]||'')+' ('+G.phase+')'):'Nothing showing on the TV. Pick a game below.';
+}
+function rcQr(){
+  var qb=$('mgRcQr');if(!qb)return;qb.innerHTML='';
+  if(!cfg.rc)return;
+  if(!dbBase(cfg.db,cfg.room)||!cfg.rcKey){qb.appendChild(mk('div','mgh-sm','<b>QR code will appear here</b> once you type your database URL above.'));return;}
+  var qc=mk('canvas');qc.width=qc.height=200;qc.style.cssText='background:#fff;border-radius:8px;display:block';qb.appendChild(qc);
+  drawQr(qc,remoteUrl(),200);
+  var url=remoteUrl();qb.appendChild(mk('div','mgh-sm','If the code does not scan, press <b>Copy remote link</b> and send it to your phone.'));
 }
 function setupCtlRefresh(){renderCtl();}
 function howOpts(c){
@@ -5484,19 +5491,65 @@ var RCCSS='\n'+[
 '#mgRc .rc-c{display:flex;align-items:center;gap:12px;font-size:18px;margin:10px 0;min-height:48px}',
 '#mgRc .rc-c input{width:28px;height:28px;margin:0;min-height:0}',
 '#mgRc .rc-l{font-size:14px;color:#cfc8b8;margin-top:10px}',
+'#mgRc textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:16px;border-radius:14px;border:2px solid rgba(255,255,255,.22);background:#2a2635;color:#f4efe2;padding:12px}',
+'#mgRc details.rc-d{margin:18px 0;background:#1e1b26;border-radius:14px;padding:6px 12px}',
+'#mgRc details.rc-d>summary{font-size:18px;font-weight:700;padding:12px 0;cursor:pointer}',
+'#mgRc .rc-sec h3{margin-top:16px}',
+'#mgRc input[type=range]{padding:0;min-height:40px}',
 '#mgRc .rc-t{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
 '#mgRc .rc-t button{font-size:15px;padding:12px 6px;min-height:64px}'
 ].join('\n');
 function remoteUrl(){return pageBase()+'?rc=1&d='+encodeURIComponent(dbHost(cfg.db))+'&r='+encodeURIComponent(cfg.room)+'&k='+encodeURIComponent(cfg.rcKey);}
 function rcVis(e){return !!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';}
 function rcText(e){return String(e.textContent||'').replace(/\s+/g,' ').trim();}
+function rcBtn(e){var f=e.firstChild;if(f&&f.nodeType===3&&f.textContent.trim().length>1&&e.children.length)return f.textContent.replace(/\s+/g,' ').trim();return rcText(e);}
 function rcMain(){
   var M=window.MG_REMOTE||{},out=[];
   (M.items||[]).forEach(function(spec){
     var t=spec.charAt(0),id=spec.slice(2),e=$(id);
     if(t==='s'){if(e&&rcText(e))out.push({id:id,t:'s',x:rcText(e).slice(0,200)});}
     else if(t==='i'){if(rcVis(e))out.push({id:id,t:'i',v:e.value,x:e.placeholder||''});}
-    else if(rcVis(e))out.push({id:id,t:'b',x:rcText(e).slice(0,40),d:!!e.disabled,k:/bingo/i.test(id)?'red':(/^(drawBtn|hostNextBtn)$/.test(id)?'big':'')});
+    else if(rcVis(e))out.push({id:id,t:'b',x:rcBtn(e).slice(0,40),d:!!e.disabled,k:/bingo/i.test(id)?'red':(/^(drawBtn|hostNextBtn)$/.test(id)?'big':'')});
+  });
+  return out;
+}
+var RCA=[];
+var RCDENY={resetAll:1,resetAllBtn:1,clearPoolBtn:1,disconnectBtn:1,pdfBtn:1,printBtn:1,printChecklistBtn:1,importRoundsBtn:1,exportRoundsBtn:1,hostOpenDisplayBtn:1,openTv:1,logoClear:1,removeLogoBtn:1,tvLogoClear:1,logoDl:1,mgOpen:1,mgOpenHost:1,mgOpenMain:1};
+function rcLabel(e){
+  var t='';
+  if(e.id){var l=document.querySelector('label[for="'+e.id+'"]');if(l)t=rcText(l);}
+  if(!t){var pl=e.closest('label');if(pl){var cl=pl.cloneNode(true);cl.querySelectorAll('input,select,textarea').forEach(function(x){x.remove();});t=rcText(cl);}}
+  if(!t&&e.getAttribute('aria-label'))t=e.getAttribute('aria-label');
+  if(!t){var p=e.previousElementSibling;if(p&&!/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(p.tagName)&&rcText(p).length<50)t=rcText(p);}
+  if(!t)t=e.placeholder||e.title||e.id||'';
+  return t.slice(0,60);
+}
+function rcAll(){
+  var out=[];RCA=[];
+  var ov=$('hostOverlay'),roots;
+  if(ov&&rcVis(ov))roots=[ov];else roots=[].slice.call(document.body.children).filter(function(n){return !/^(SCRIPT|STYLE)$/.test(n.tagName)&&n.id!=='mgHost'&&n.id!=='mgTv'&&n.id!=='mgRc'&&n.id!=='mgPlay'&&!(n.classList&&n.classList.contains('mg-float'))&&n.id!=='hostOverlay';});
+  var seen={};
+  roots.forEach(function(root){
+    root.querySelectorAll('h1,h2,h3,h4,legend,button,select,input,textarea').forEach(function(e){
+      if(out.length>=260)return;
+      if(e.closest('#mgHost,#mgTv,#mgRc,#mgPlay,.mg-float,table,[data-mg-open]'))return;
+      var tg=e.tagName,ty=(e.type||'').toLowerCase(),it=null;
+      if(/^(H1|H2|H3|H4|LEGEND)$/.test(tg)){if(!rcVis(e))return;var tx=rcText(e).slice(0,60);if(!tx)return;it={t:'h',x:tx};}
+      else{
+        if(!rcVis(e))return;
+        if(e.id&&RCDENY[e.id])return;
+        if(ty==='file'||ty==='hidden'||ty==='color'||ty==='password')return;
+        if(tg==='BUTTON'){var bt0=rcBtn(e).slice(0,40);if(!bt0)return;it={t:'b',x:bt0,d:!!e.disabled,k:/bingo|end ?game|reset|clear|delete|remove/i.test(bt0+e.id)?'red':''};}
+        else if(tg==='SELECT'){var o=[];for(var j=0;j<e.options.length&&j<60;j++)o.push([e.options[j].value,rcText(e.options[j]).slice(0,50)]);it={t:'s',x:rcLabel(e),o:o,v:e.value};}
+        else if(tg==='TEXTAREA')it={t:'a',x:rcLabel(e),v:e.value.slice(0,2000)};
+        else if(ty==='checkbox')it={t:'c',x:rcLabel(e),on:e.checked};
+        else if(ty==='radio')it={t:'c',x:rcLabel(e)||e.value,on:e.checked,r:1};
+        else if(ty==='range'||ty==='number'||ty==='text'||ty==='search'||ty===''||ty==='email'||ty==='url'||ty==='tel')it={t:'i',x:rcLabel(e),v:e.value,ty:ty==='range'?'range':(ty==='number'?'number':'text'),mn:e.min,mx:e.max};
+        else return;
+      }
+      it.g=it.t+'|'+String(it.x||'').slice(0,24);
+      out.push(it);RCA.push(e);
+    });
   });
   return out;
 }
@@ -5522,7 +5575,7 @@ function rcItems(){
 function rcSnapshot(){
   var host=$('mgHost'),ui={app:(document.title||'').slice(0,40),main:rcMain(),open:!!(host&&host.classList.contains('on')),live:G?G.type:'',stat:(function(){var s=$('mgHStat');return s?rcText(s):'';})()};
   var tl=[];document.querySelectorAll('#mgTiles .mgh-tile').forEach(function(b){tl.push({x:rcText(b),s:b.classList.contains('sel'),l:b.classList.contains('live')});});
-  ui.tiles=tl;ui.items=rcItems();
+  ui.tiles=tl;ui.items=rcItems();ui.all=rcAll();
   return ui;
 }
 var RCN=0,RCHB=0,RCLAST='',RCBUSY=false,RCT=null;
@@ -5533,6 +5586,14 @@ function rcDo(a){
     var al=M.items||[];
     if(al.indexOf('b:'+a.id)>=0){el=$(a.id);if(rcVis(el)&&!el.disabled)el.click();}
     else if(al.indexOf('i:'+a.id)>=0){el=$(a.id);if(el){el.value=String(a.v==null?'':a.v);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}}
+  }else if(a.k==='all'){
+    var al2=rcAll();it=al2[a.i];el=RCA[a.i];
+    if(!it||!el||it.g!==a.g)return;
+    var fire=function(n){el.dispatchEvent(new Event(n,{bubbles:true}));};
+    if(it.t==='b'){if(!el.disabled)el.click();}
+    else if(it.t==='c'){if(it.r){el.checked=true;el.click&&0;fire('input');fire('change');}else el.click();}
+    else if(it.t==='s'){el.value=String(a.v);fire('input');fire('change');}
+    else{el.value=String(a.v==null?'':a.v);fire('input');fire('change');}
   }else if(a.k==='panel'){
     if(a.v==='open')openPanel();else if(a.v==='close')closePanel();else if(a.v==='end')endGame();
   }else if(a.k==='tile'){
@@ -5600,6 +5661,24 @@ function remoteInit(){
         else grid.appendChild(B(it.x,'rc-b '+(it.k||''),function(){send({k:'main',id:it.id});},it.d));
       });
     }
+    if((U.all||[]).length){
+      var det=mk('details','rc-d');det.open=!!R.allOpen;det.ontoggle=function(){R.allOpen=det.open;};
+      det.appendChild(mk('summary','','All controls ('+U.all.length+')'));root.appendChild(det);
+      var box=null;
+      (U.all||[]).forEach(function(it,i){
+        if(it.t==='h'||!box){var s2=mk('div','rc-sec');det.appendChild(s2);if(it.t==='h')s2.appendChild(mk('h3','',esc(it.x)));box=mk('div','rc-g');s2.appendChild(box);if(it.t==='h')return;}
+        var snd2=function(v){send({k:'all',i:i,g:it.g,v:v});};
+        if(it.t==='b')box.appendChild(B(it.x,it.k||'',function(){snd2();},it.d));
+        else if(it.t==='c'){var lb2=mk('label','rc-c');lb2.style.gridColumn='1/-1';var cb2=mk('input');cb2.type=it.r?'radio':'checkbox';cb2.checked=it.on;cb2.onchange=function(){snd2();};lb2.appendChild(cb2);lb2.appendChild(document.createTextNode(it.x));box.appendChild(lb2);}
+        else{
+          var w4=mk('div');w4.style.gridColumn='1/-1';if(it.x)w4.appendChild(mk('div','rc-l',esc(it.x)));
+          if(it.t==='s'){var s3=mk('select');it.o.forEach(function(o){var op=mk('option','',esc(o[1]));op.value=o[0];s3.appendChild(op);});s3.value=it.v;s3.onchange=function(){snd2(s3.value);};w4.appendChild(s3);}
+          else if(it.t==='a'){var ta=mk('textarea');ta.value=it.v;ta.rows=4;ta.onchange=function(){snd2(ta.value);};w4.appendChild(ta);}
+          else{var ip2=mk('input');ip2.type=it.ty;if(it.ty==='range'){ip2.min=it.mn;ip2.max=it.mx;}ip2.value=it.v;ip2.onchange=function(){snd2(ip2.value);};w4.appendChild(ip2);}
+          box.appendChild(w4);
+        }
+      });
+    }
     root.appendChild(mk('h3','','Mini games'));
     var pg=mk('div','rc-g');root.appendChild(pg);
     if(!U.open)pg.appendChild(B('\uD83C\uDFB2 Open mini games','go big',function(){send({k:'panel',v:'open'});}));
@@ -5627,7 +5706,7 @@ function remoteInit(){
       if(a&&a.n===R.sent&&R.pend){R.pend=false;R.js='';}
       if(u){
         if(u.hb!==R.hb){R.hb=u.hb;R.hbAt=Date.now();}
-        var js=JSON.stringify(u.main)+JSON.stringify(u.tiles)+JSON.stringify(u.items)+u.open+u.stat+(Date.now()-R.hbAt>20000);
+        var js=JSON.stringify(u.main)+JSON.stringify(u.tiles)+JSON.stringify(u.items)+JSON.stringify(u.all)+u.open+u.stat+(Date.now()-R.hbAt>20000);
         var ae=document.activeElement;var typing=ae&&(ae.tagName==='INPUT'||ae.tagName==='SELECT');
         if((js!==R.js||!R.ui)&&!typing){R.js=js;R.ui=u;render();}
         else if(!typing&&(Date.now()-R.hbAt>20000)!==R.offShown){R.offShown=!R.offShown;R.ui=u;render();}
