@@ -4245,7 +4245,7 @@ function rid(){var L='abcdefghijkmnpqrstuvwxyz23456789',s='';for(var i=0;i<8;i++
 function shortList(a,n){a=a.slice(0,n);return a;}
 var DEFWHEEL=['Bar tab credit','Free appetizer','Sticker pack','Pick the next song','Bonus bingo card','High five','Free drink','Spin again'];
 var cfg=lget('mg_cfg',{});
-(function(d){for(var k in d)if(cfg[k]===undefined)cfg[k]=d[k];})({db:'',room:rcode(),short:'',phones:true,wheel:DEFWHEEL.join('\n'),removeWin:false,deck:'cards',hlq:'Is the next one higher or lower?',hlitems:'',shellSpeed:'med',pick:12,names:'Team A|Team B',dice:2,gq:'',ga:'',gover:false,prize:'the prize',cwFrom:'',cwTo:'',cwNoRepeat:true,cwPicked:[],cwPre:false,cwHowOn:false,cwHow:'1,2,3,4,5',rc:false,rcKey:'',raceSecs:30,horses:'Thunder Pint\nHops Along\nLager Lightning\nStout Hearted\nBar Tab Bandit\nLast Call',chuggers:'Big Gulp\nFoam Mustache\nBottoms Up\nSlam Dunk\nThirsty Pete\nSip Happens'});
+(function(d){for(var k in d)if(cfg[k]===undefined)cfg[k]=d[k];})({db:'',room:rcode(),short:'',phones:true,wheel:DEFWHEEL.join('\n'),removeWin:false,deck:'cards',hlq:'Is the next one higher or lower?',hlitems:'',shellSpeed:'med',pick:12,names:'Team A|Team B',dice:2,gq:'',ga:'',gover:false,prize:'the prize',cwFrom:'',cwTo:'',cwNoRepeat:true,cwPicked:[],cwPre:false,cwHowOn:false,cwHow:'1,2,3,4,5,6,7,8',rc:false,rcKey:'',raceSecs:30,horses:'Thunder Pint\nHops Along\nLager Lightning\nStout Hearted\nBar Tab Bandit\nLast Call',chuggers:'Big Gulp\nFoam Mustache\nBottoms Up\nSlam Dunk\nThirsty Pete\nSip Happens'});
 function saveCfg(){lset('mg_cfg',cfg);}
 
 /* ---------- Firebase Realtime Database over REST ---------- */
@@ -5276,9 +5276,9 @@ function setupCtlRefresh(){renderCtl();}
 function howOpts(c){
   chkEl(c,'Spin a wheel first to choose how many cards get picked',cfg.cwHowOn,function(v){cfg.cwHowOn=v;saveCfg();setupCtlRefresh();});
   if(cfg.cwHowOn){
-    var P=[['1,2','1 to 2'],['1,2,3','1 to 3'],['1,2,3,4','1 to 4'],['1,2,3,4,5','1 to 5'],['1,2,3,4,5,6','1 to 6'],['1,2,3,4,5,6,7,8','1 to 8'],['1,2,3,4,5,6,7,8,9,10','1 to 10'],['2,3','2 to 3'],['2,3,4,5','2 to 5'],['3,4,5','3 to 5'],['2,4,6,8,10','2, 4, 6, 8, 10']];
-    if(!P.some(function(x){return x[0]===cfg.cwHow;}))cfg.cwHow='1,2,3,4,5';
-    fld(c,'Numbers on the how-many wheel',selEl(P,cfg.cwHow,function(v){cfg.cwHow=v;saveCfg();}));
+    var P=[],ls='';for(var n=1;n<=8;n++){ls+=(n>1?',':'')+n;if(n>1)P.push([ls,n+' (wheel shows 1 to '+n+')']);}
+    if(!P.some(function(x){return x[0]===cfg.cwHow;}))cfg.cwHow='1,2,3,4,5,6,7,8';
+    fld(c,'Highest number on the how-many wheel',selEl(P,cfg.cwHow,function(v){cfg.cwHow=v;saveCfg();}));
   }
 }
 function renderTiles(){
