@@ -812,9 +812,9 @@
         </div>
       <div class="host-controls" style="align-items:center; gap:8px;">
         <span class="host-small">Extend song:</span>
-        <button class="host-btn" type="button" data-extend="5">+5s</button>
-        <button class="host-btn" type="button" data-extend="10">+10s</button>
-        <button class="host-btn" type="button" data-extend="15">+15s</button>
+        <button class="host-btn" id="extend5Btn" type="button" data-extend="5">+5s</button>
+        <button class="host-btn" id="extend10Btn" type="button" data-extend="10">+10s</button>
+        <button class="host-btn" id="extend15Btn" type="button" data-extend="15">+15s</button>
         <span class="host-small" id="extendNote"></span>
       </div>
       <div class="host-box timer-box" id="timerBox">
@@ -4520,7 +4520,7 @@
 })();
 </script>
 <script>
-window.MG_REMOTE={items:['s:hostRoundName','s:hostPlaybackStatus','s:hostTimerClock','b:hostModeBtn','b:hostNextBtn','b:hostPlayPauseBtn','b:hostBingoBtn','b:hostHoldBtn','b:hostUndoBtn','b:seekBackBtn','b:seekFwdBtn','b:hostReplayBtn','b:hostNewSpotBtn','b:hostRevealBtn','b:hostTimerToggleBtn','b:hostTimerResetBtn','i:verifyInput','b:verifyBtn','s:verifyResult','b:hostNextRoundBtn','b:hostNextSavedBtn','s:hostMsg']};
+window.MG_REMOTE={items:['s:hostRoundName','s:hostPlaybackStatus','s:hostTimerClock','b:hostModeBtn','b:hostNextBtn','b:hostPlayPauseBtn','b:hostBingoBtn','b:hostHoldBtn','b:hostUndoBtn','b:seekBackBtn','b:seekFwdBtn','b:hostReplayBtn','b:hostNewSpotBtn','b:hostRevealBtn','b:hostTimerToggleBtn','b:hostTimerResetBtn','b:extend5Btn','b:extend10Btn','b:extend15Btn','i:verifyInput','b:verifyBtn','s:verifyResult','b:hostNextRoundBtn','b:hostNextSavedBtn','s:hostMsg']};
 /* ===== Mini games module (shared by Bingo Night and Music Bingo) ===== */
 (function(){
 'use strict';
@@ -6042,7 +6042,7 @@ function remoteInit(){
   document.addEventListener('visibilitychange',function(){if(!document.hidden)keepAwake();});keepAwake();
   try{var vp=document.querySelector('meta[name=viewport]');if(!vp){vp=document.createElement('meta');vp.name='viewport';document.head.appendChild(vp);}vp.content='width=device-width,initial-scale=1,viewport-fit=cover';}catch(e){}
   function grpOf(id){
-    if(/Timer/i.test(id))return 'timer';
+    if(/Timer|^extend\d+Btn$/i.test(id))return 'timer';
     if(/verify|chk/i.test(id))return 'check';
     if(/NextRound|NextSaved|restartRound/i.test(id))return 'rounds';
     return 'call';
@@ -6060,24 +6060,25 @@ function remoteInit(){
     var boxes={},titles={call:'Caller',timer:'Round timer',check:'Check a card',rounds:'Rounds'};
     function box(k){
       if(boxes[k])return boxes[k];
-      var col=(k==='call')?L:Rr;col.appendChild(mk('h3','',titles[k]));
-      var b=mk('div','rc-g'+(k==='call'?' rc-g6':''));col.appendChild(b);boxes[k]=b;return b;
+      var col=(k==='call')?L:Rr;if(!(part==='call'&&k==='call'))col.appendChild(mk('h3','',titles[k]));
+      var b=mk('div','rc-g'+(k==='call'?' rc-g6':''));if(k==='check')b.style.gridTemplateColumns='2fr 1fr';col.appendChild(b);boxes[k]=b;return b;
     }
     for(;i<g.length;i++){(function(it){
       var k=grpOf(it.id);
       if(/^(hostModeBtn|joinBtn)$/.test(it.id))return;
-      if(part==='call'&&k!=='call')return;
-      if(part==='round'&&k==='call')return;
+      if(part==='call'&&k!=='call'&&k!=='check')return;
+      if(part==='round'&&(k==='call'||k==='check'))return;
       var b=box(k);
       if(it.t==='s'){var d=mk('div','rc-n',esc(it.x));d.style.gridColumn='1/-1';b.appendChild(d);}
-      else if(it.t==='i'){var w=mk('div');w.style.gridColumn='1/-1';var ip=mk('input');ip.type='number';ip.placeholder=it.x||'Number';ip.value=it.v;ip.inputMode='numeric';ip.style.fontSize='28px';ip.style.textAlign='center';ip.onchange=function(){send({k:'main',id:it.id,v:ip.value});};w.appendChild(ip);b.appendChild(w);}
+      else if(it.t==='i'){var w=mk('div');if(k!=='check')w.style.gridColumn='1/-1';var ip=mk('input');ip.type='number';ip.placeholder=it.x||'Number';ip.value=it.v;ip.inputMode='numeric';ip.style.fontSize='28px';ip.style.textAlign='center';ip.onchange=function(){send({k:'main',id:it.id,v:ip.value});};w.appendChild(ip);b.appendChild(w);}
       else{
         var cl=it.k||'';
         if(/NextBtn$|^drawBtn$/.test(it.id))cl='big';
         else if(/PlayPause|HostBingo|hostBingoBtn|^bingoBtn$/i.test(it.id)&&k==='call')cl+=' tall';
         else if(/hostModeBtn|joinBtn|verifyBtn|chkBtn/.test(it.id))cl+=' go';
-        var bt=B(it.x,'rc-b '+cl,function(){tap();send({k:'main',id:it.id});},it.d);
-        if(/verifyBtn|chkBtn|hostModeBtn|joinBtn/.test(it.id))bt.style.gridColumn='1/-1';
+        var LAB={seekBackBtn:'Song \u221210s',seekFwdBtn:'Song +10s'};var m5=/^extend(\d+)Btn$/.exec(it.id);var lbl=m5?'Extend +'+m5[1]+'s':(LAB[it.id]||it.x);
+        var bt=B(lbl,'rc-b '+cl,function(){tap();send({k:'main',id:it.id});},it.d);
+        if(/hostModeBtn|joinBtn/.test(it.id))bt.style.gridColumn='1/-1';
         b.appendChild(bt);
       }
     })(g[i]);}
