@@ -5685,7 +5685,7 @@ function setupCtl(c,g){
   c.appendChild(mk('h3','',g[1]+' '+g[2]));c.appendChild(note(BLURB[g[0]]));
   var t=selType;
   if(G&&G.type!=='lobby')c.appendChild(note('<b>Another game is on the TV.</b> Starting this one replaces it.'));
-  if(t==='rps'||t==='hl'||t==='shell'||t==='door'||t==='horse'||t==='chug'){if(usePh())fld(c,'Seconds players get to pick',selEl(PICKS,cfg.pick,function(v){cfg.pick=+v;saveCfg();}));}
+  if(t==='rps'||t==='hl'||t==='shell'||t==='door'||t==='horse'||t==='chug'||t==='plinko'||t==='pong'){if(usePh())fld(c,'Seconds players get to pick',selEl(PICKS,cfg.pick,function(v){cfg.pick=+v;saveCfg();}));}
   if(t==='hl'){
     fld(c,'Deck',selEl([['cards','Standard playing cards (Ace high)'],['custom','My own list']],cfg.deck,function(v){cfg.deck=v;saveCfg();renderCtl();}));
     if(cfg.deck==='custom'){
@@ -5700,7 +5700,7 @@ function setupCtl(c,g){
     fld(c,(t==='chug'?'Chuggers':'Horses')+', one per line (2 to 8)',taEl(cfg[key],function(v){cfg[key]=v;saveCfg();}));
   }
   if(t==='shell')fld(c,'Shuffle speed (it also speeds up each round)',selEl([['slow','Slow'],['med','Medium'],['fast','Fast'],['insane','Insane']],cfg.shellSpeed,function(v){cfg.shellSpeed=v;saveCfg();}));
-  if(t==='hl'||t==='shell')fld(c,'Correct in a row needed to win',selEl([[3,'3'],[4,'4'],[5,'5'],[6,'6 (final shuffle is super fast)'],[7,'7'],[8,'8'],[10,'10']],cfg.streak,function(v){cfg.streak=+v;saveCfg();}));
+  if(t==='hl'||t==='shell'||t==='plinko'||t==='pong'){var stO=[];for(var sn=3;sn<=10;sn++)stO.push([sn,sn+(t==='shell'&&sn===6?' (final shuffle is super fast)':'')]);fld(c,'Correct in a row needed to win',selEl(stO,cfg.streak,function(v){cfg.streak=+v;saveCfg();}));}
   if(t==='door')fld(c,'How many doors',selEl([[3,'3 doors'],[4,'4 doors'],[5,'5 doors'],[6,'6 doors']],cfg.doors,function(v){cfg.doors=+v;saveCfg();}));
   if(t==='door')fld(c,'What\u2019s behind the winning door',txtEl(cfg.prize,function(v){cfg.prize=v;saveCfg();},'Free appetizer'));
   if(t==='guess'){
@@ -5769,7 +5769,8 @@ function runCtl(c,g){
     else if(ph==='shuffle')c.appendChild(note('Shuffling\u2026'));
     else if(ph==='pick')r.appendChild(bt(usePh()?'\u23F1 Lock picks and reveal':'\u25B6 Reveal the brain',function(){shellReveal();},'go'));
     survivorBar(c);
-  }else if(t==='door')doorCtl(c,r);
+  }else if(t==='plinko'||t==='pong')pgCtl(c,r);
+  else if(t==='door')doorCtl(c,r);
   else if(t==='guess')guessCtl(c,r);
   else if(t==='wheel'){
     var spinning=ph==='spin';
@@ -5831,6 +5832,139 @@ function guessCtl(c,r){
   }else if(ph==='locked')r.appendChild(bt('\u25B6 Reveal the answer',guessReveal,'go'));
   else if(ph==='reveal'){r.appendChild(bt('\u21BA Another question',function(){G=null;pub();selType='guess';renderCtl();renderTiles();},'go'));}
 }
+/* ---------- plinko + beer pong ---------- */
+function pgNeed(){return Math.max(3,Math.min(10,parseInt(cfg.streak,10)||6));}
+function startPlinko(){newG('plinko');G.round=0;G.need=pgNeed();initAlive();pub();}
+function startPong(){newG('pong');G.round=0;G.need=pgNeed();initAlive();pub();}
+function pgGo(){
+  HClear();G.round++;G.id=G.gid+':'+G.round;delete G.fin;delete G.tv;G.tal=null;G.res='';G.lost=[];
+  if(G.type==='plinko'){var p=[],k,x=0;for(k=0;k<4;k++){var r=rint(2);p.push(r);x+=r;}G.sec.fin=x;G.sec.path=p;}
+  else{G.sec.hit=rint(2);G.sec.cup=rint(6);G.sec.miss=rint(2);}
+  G.phase='pick';G.collect=false;
+  if(usePh())beginCollect(cfg.pick,pgDrop);
+  pub();renderCtl();
+}
+function pgDrop(){
+  if(G.collect){endCollect();return;}
+  HClear();
+  if(G.type==='plinko'){G.tv={path:G.sec.path.slice()};G.fin=G.sec.fin;}
+  else{G.tv={hit:G.sec.hit,cup:G.sec.cup,miss:G.sec.miss};G.fin=G.sec.hit;}
+  G.phase='drop';G.collect=false;pub();renderCtl();
+  HTm(pgReveal,G.type==='plinko'?3400:3100);
+}
+function pgReveal(){
+  HClear();
+  if(usePh()){
+    var tl=G.type==='plinko'?[0,0,0,0,0]:[0,0];
+    G.alive.forEach(function(pid){var r=respOf(pid);if(r>=0&&r<tl.length)tl[r]++;});G.tal=tl;
+    applySurvival(function(r){return r===G.fin;});
+  }
+  G.phase='reveal';pub();renderCtl();
+}
+function pgCtl(c,r){
+  var t=G.type,ph=G.phase,need=G.need||pgNeed(),pl=t==='plinko',go=pl?'Drop the ball':'Take the shot';
+  c.appendChild(note('Get <b>'+need+'</b> in a row to win.'+(G.round?' Round '+Math.min(need,G.round)+' of '+need+'.':'')));
+  if(ph==='ready'||ph==='reveal'){
+    if(ph==='reveal'&&G.res==='none'&&usePh())c.appendChild(note('Nobody got it, so everyone stays in for another go.'));
+    if(ph==='reveal'&&G.round>=need)crownBtn(r,1);
+    else{r.appendChild(bt('\u25B6 '+(ph==='ready'?(usePh()?'Open picks (round 1)':'Start round 1'):'Next round ('+(G.round+1)+')'),pgGo,'go'));if(ph==='reveal')crownBtn(r);}
+  }else if(ph==='pick')r.appendChild(bt(usePh()?'\u23F1 Lock picks and '+go.toLowerCase():'\u25B6 '+go,function(){pgDrop();},'go'));
+  else c.appendChild(note(pl?'The ball is dropping\u2026':'Here comes the shot\u2026'));
+  survivorBar(c);
+}
+GAMES.push(['plinko','\uD83C\uDFB1','Plinko'],['pong','\uD83C\uDF7A','Beer Pong']);
+STARTERS.plinko=startPlinko;STARTERS.pong=startPong;
+BLURB.plinko='A ball drops through the pegs into one of 5 slots. Players pick the slot. Get a set number in a row to win.';
+BLURB.pong='A ball is thrown at a pyramid of cups. Players call sink it or miss. Get a set number in a row to win.';
+TITLES.plinko='Plinko';TITLES.pong='Beer Pong';
+
+/* TV: plinko */
+function pkBoard(){
+  var h='<div class="mg-pk" id="mgPk">',r,j,k;
+  for(r=0;r<4;r++)for(j=0;j<=r;j++){h+='<i class="mg-pkp" style="left:'+(40+16*(j-r/2)-1)+'vmin;top:'+(10+9*r-1)+'vmin"></i>';}
+  for(k=0;k<5;k++)h+='<div class="mg-pks" id="mgPs'+k+'" style="left:'+(16*k)+'vmin"><b>'+(k+1)+'</b></div>';
+  return h+'<div class="mg-pkb" id="mgPb"></div></div>';
+}
+function pgFrame(S,st,ttl,sub,board){
+  var pill=(S.need&&S.phase!=='reveal')?'<div class="mg-pill'+(S.round>=S.need?' g':'')+'" style="font-size:3vmin;margin-top:1vmin">Round '+Math.max(1,S.round)+' of '+S.need+'</div>':'';
+  st.innerHTML='<div class="mg-t gold" style="font-size:8vmin;margin-bottom:1vmin">'+ttl+'</div>'+pill+board+'<div style="min-height:11vmin">'+(sub?'<div class="mg-s">'+sub+'</div>':'')+
+    (S.phase==='pick'?(S.collect?'<div class="mg-count" id="mgCd" style="font-size:9vmin"></div><div class="mg-pill" id="mgGot"></div>':'<div class="mg-s"><b>Make your pick!</b></div>'):'')+
+    (S.phase==='reveal'?'<div class="mg-t gold" id="mgRs" style="font-size:8vmin;margin-top:1vmin"></div><div id="mgRs2"></div>':'')+'</div>';
+}
+TVG.plinko={
+  build:function(S,st){
+    var p=S.phase;
+    pgFrame(S,st,{ready:'Plinko!',pick:'Which slot will it land in?',drop:'Here it comes\u2026',reveal:''}[p],p==='ready'?'Pick a slot. Get '+(S.need||6)+' in a row to win!':'',pkBoard());
+    var b=$('mgPb');
+    if(p==='drop'){
+      var x=40,steps=[[40,6.5]];
+      S.tv.path.forEach(function(d,r){x+=d?8:-8;steps.push([x,r<3?10+9*(r+1)-3.5:51]);});
+      steps.forEach(function(s,i){tvT(function(){b.style.left=(s[0]-2.5)+'vmin';b.style.top=(s[1]-2.5)+'vmin';snd(i<steps.length-1?'tick':'ding');},500+i*520);});
+      tvT(function(){var e=$('mgPs'+S.fin);if(e)e.classList.add('hit');},500+steps.length*520);
+    }else if(p==='reveal'){
+      b.style.transition='none';b.style.left=(8+16*S.fin-2.5)+'vmin';b.style.top='48.5vmin';$('mgPs'+S.fin).classList.add('hit');
+      tvT(function(){snd('ding');},300);
+      var tl=S.tal||[0,0,0,0,0];
+      if(S.ph){
+        setTxt('mgRs',S.res==='none'?'Nobody called it!':S.nAlive+' called it!');
+        var h='';for(var i=0;i<5;i++)h+='<div class="mg-pill'+(i===S.fin?' g':'')+'">Slot '+(i+1)+': '+tl[i]+'</div> ';
+        $('mgRs2').innerHTML=h+(S.res==='none'?'<div class="mg-s">Everyone gets another go!</div>':'');
+      }else{setTxt('mgRs','It landed in slot '+(S.fin+1)+'!');if(S.stand!==undefined&&S.stand!=='')$('mgRs2').innerHTML='<div class="mg-pill g">'+esc(S.stand)+' still standing</div>';}
+    }
+  },
+  upd:function(S){if(S.ph){setTxt('mgGot',S.got+' of '+S.nAlive+' locked in');}}
+};
+
+/* TV: beer pong */
+var PCUPS=[[32,5],[45,5],[58,5],[38.5,16],[51.5,16],[45,27]];
+function pcBoard(){
+  var h='<div class="mg-pg" id="mgPg">',i;
+  for(i=0;i<6;i++)h+='<div class="mg-pc" id="mgPc'+i+'" style="left:'+(PCUPS[i][0]-6)+'vmin;top:'+PCUPS[i][1]+'vmin"></div>';
+  return h+'<div class="mg-pgb" id="mgPgb"></div></div>';
+}
+TVG.pong={
+  build:function(S,st){
+    var p=S.phase;
+    pgFrame(S,st,{ready:'Beer Pong!',pick:'Sink it or miss?',drop:'Here comes the shot\u2026',reveal:''}[p],p==='ready'?'Will it go in? Get '+(S.need||6)+' in a row to win!':'',pcBoard());
+    var b=$('mgPgb');
+    if(p==='drop'){
+      var c=PCUPS[S.tv.cup],cx=c[0],cy=c[1],h=S.tv.hit;
+      tvT(function(){b.style.transition='left .75s linear,top .75s cubic-bezier(.2,.7,.4,1),transform .75s';b.style.left=((45+cx)/2-2)+'vmin';b.style.top='-2vmin';b.style.transform='scale(.8)';snd('lift');},500);
+      tvT(function(){b.style.transition='left .6s linear,top .6s cubic-bezier(.5,0,.9,.5),transform .6s';
+        b.style.left=((h?cx:cx+(S.tv.miss?7:-7))-2)+'vmin';b.style.top=(cy+(h?3:-1))+'vmin';b.style.transform='scale(.55)';},1300);
+      tvT(function(){
+        if(h){b.style.opacity='0';$('mgPc'+S.tv.cup).classList.add('hit');var sp=mk('div','mg-psp','\uD83D\uDCA6');sp.style.left=(cx-3.5)+'vmin';sp.style.top=(cy-8)+'vmin';$('mgPg').appendChild(sp);snd('ding');}
+        else{b.style.transition='left .7s linear,top .7s cubic-bezier(.3,.6,.7,1),transform .7s';b.style.left=(cx+(S.tv.miss?26:-26)-2)+'vmin';b.style.top='44vmin';b.style.transform='scale(1)';snd('pop');}
+      },1950);
+    }else if(p==='reveal'){
+      var c2=PCUPS[S.tv.cup],cx2=c2[0],cy2=c2[1];
+      b.style.transition='none';
+      if(S.fin){b.style.opacity='0';$('mgPc'+S.tv.cup).classList.add('hit');var sp2=mk('div','mg-psp','\uD83D\uDCA6');sp2.style.left=(cx2-3.5)+'vmin';sp2.style.top=(cy2-8)+'vmin';$('mgPg').appendChild(sp2);}
+      else{b.style.left=(cx2+(S.tv.miss?26:-26)-2)+'vmin';b.style.top='44vmin';}
+      tvT(function(){snd(S.fin?'ding':'pop');},300);
+      var tl=S.tal||[0,0];
+      if(S.ph){
+        setTxt('mgRs',S.res==='none'?(S.fin?'Nobody believed in it!':'Nobody saw the miss!'):S.nAlive+' called it!');
+        $('mgRs2').innerHTML='<div class="mg-pill'+(S.fin?' g':'')+'">Sink it: '+tl[1]+'</div> <div class="mg-pill'+(S.fin?'':' g')+'">Miss: '+tl[0]+'</div>'+(S.res==='none'?'<div class="mg-s">Everyone gets another go!</div>':'');
+      }else{setTxt('mgRs',S.fin?'SPLASH! It went in!':'MISS!');if(S.stand!==undefined&&S.stand!=='')$('mgRs2').innerHTML='<div class="mg-pill g">'+esc(S.stand)+' still standing</div>';}
+    }
+  },
+  upd:function(S){if(S.ph){setTxt('mgGot',S.got+' of '+S.nAlive+' locked in');}}
+};
+(function(){var s=document.createElement('style');s.textContent=[
+'.mg-pk{flex-shrink:0;position:relative;width:80vmin;height:58vmin;margin:3vmin auto 0}',
+'.mg-pkp{position:absolute;width:2vmin;height:2vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9aa3b5 60%,#555)}',
+'.mg-pks{position:absolute;top:46vmin;width:16vmin;height:10vmin;box-sizing:border-box;border:.5vmin solid rgba(255,255,255,.35);border-top:none;background:rgba(255,255,255,.07);text-align:center;transition:background .3s,box-shadow .3s}',
+'.mg-pks b{font-family:"Anton",sans-serif;font-size:6vmin;color:var(--gold,#e8b94e);line-height:10vmin;font-weight:400}',
+'.mg-pks.hit{background:rgba(74,222,128,.35);box-shadow:0 0 4vmin rgba(74,222,128,.8)}',
+'.mg-pkb{position:absolute;width:5vmin;height:5vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c2,#e8b94e 55%,#8a5a00);box-shadow:0 .6vmin 1.2vmin rgba(0,0,0,.5);transition:left .5s linear,top .5s cubic-bezier(.3,0,.8,.7);left:37.5vmin;top:-3vmin;z-index:3}',
+'.mg-pg{flex-shrink:0;position:relative;width:90vmin;height:54vmin;margin:2vmin auto 0;border-radius:3vmin;background:linear-gradient(#1c7a4a,#0e4a2b);border:.8vmin solid #6b4423;box-shadow:inset 0 0 6vmin rgba(0,0,0,.5)}',
+'.mg-pc{position:absolute;width:12vmin;height:13vmin;background:linear-gradient(90deg,#b3162f,#ff4d6d 40%,#b3162f);clip-path:polygon(10% 0,90% 0,100% 100%,0 100%);transition:filter .3s}',
+'.mg-pc:before{content:"";position:absolute;left:0;right:0;top:0;height:2.4vmin;background:rgba(255,255,255,.35)}',
+'.mg-pc.hit{filter:brightness(1.6) saturate(1.3)}',
+'.mg-pgb{position:absolute;width:4vmin;height:4vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ddd 60%,#999);box-shadow:0 .5vmin 1vmin rgba(0,0,0,.5);left:43vmin;top:46vmin;z-index:5}',
+'.mg-psp{position:absolute;font-size:7vmin;z-index:6;animation:mgpsp .9s ease-out both}@keyframes mgpsp{0%{transform:scale(.3);opacity:0}40%{transform:scale(1.2);opacity:1}100%{transform:translateY(-3vmin) scale(1);opacity:.9}}'
+].join('\n');document.head.appendChild(s);})();
 /* ---------- REMOTE CONTROL (phone or tablet) ---------- */
 var ISRC=/[?&]rc=1/.test(Q);
 var RCCSS='\n'+[
@@ -6254,7 +6388,7 @@ function playInit(){
       var won=has(S.winPids,me);
       return won?msg('\uD83C\uDFC6','You won!','Look up at the big screen!'):msg('\uD83C\uDF89','Game over',(S.winNames&&S.winNames.length?'Winner: '+esc(S.winNames.join(', ')):'Thanks for playing!'));
     }
-    var surv=(S.type==='rps'||S.type==='hl'||S.type==='shell'||S.type==='horse'||S.type==='chug');
+    var surv=(S.type==='rps'||S.type==='hl'||S.type==='shell'||S.type==='horse'||S.type==='chug'||S.type==='plinko'||S.type==='pong');
     var inGame=has(S.alive,me),lostNow=has(S.lost,me);
     function spectator(){return msg('\uD83D\uDC40','You\u2019re watching','You\u2019re out of this one (or joined late). <b>'+S.nAlive+'</b> still in. Cheer them on!');}
     if(surv&&S.phase!=='reveal'&&!inGame)return spectator();
@@ -6291,6 +6425,24 @@ function playInit(){
         if(S.res==='none')return b+'<div class="mgp-t g">Nobody found it</div><div class="mgp-s">Everyone gets another go!</div>';
         if(inGame)return b+'<div class="mgp-t mgp-ok">You found it!</div><div class="mgp-s">'+S.nAlive+' left</div>';
         if(lostNow)return b+'<div class="mgp-t mgp-no">Not this time</div><div class="mgp-s">Watch the finish.</div>';
+        return spectator();
+      }
+    }
+    if(t==='plinko'||t==='pong'){
+      var pl=t==='plinko',em0=pl?'\uD83C\uDFB1':'\uD83C\uDF7A',nm0=pl?'Plinko!':'Beer pong!';
+      if(ph==='ready')return msg(em0,nm0,pl?'Pick the slot the ball lands in. Get '+(S.need||6)+' in a row to win.':'Call sink it or miss. Get '+(S.need||6)+' in a row to win.');
+      if(ph==='pick'){
+        var pg2='';
+        if(pl){pg2='<div class="mgp-grid" style="grid-template-columns:repeat(5,1fr)">';for(var qs=0;qs<5;qs++)pg2+=btn('p',qs,'\uD83C\uDFB1',''+(qs+1),my===qs);pg2+='</div>';}
+        else pg2='<div class="mgp-grid" style="grid-template-columns:1fr 1fr">'+btn('p',1,'\uD83C\uDF7A','Sink it',my===1)+btn('p',0,'\u274C','Miss',my===0)+'</div>';
+        return cdBox(S)+'<div class="mgp-t">'+(pl?'Which slot will it land in?':'Will it go in?')+'</div>'+pg2+'<div class="mgp-s">'+(my===undefined?'Tap one!':'Locked in. You can change it until time\u2019s up.')+'</div>';
+      }
+      if(ph==='drop')return msg('\uD83D\uDC40','Watch the screen!',my!==undefined?(pl?'You picked slot '+(my+1)+'.':(my===1?'You said sink it.':'You said miss.')):'');
+      if(ph==='reveal'){
+        var b3='<div class="mgp-em">'+em0+'</div><div class="mgp-s">'+(pl?'It landed in slot '+(S.fin+1):(S.fin?'SPLASH! It went in!':'It missed!'))+'</div>';
+        if(S.res==='none')return b3+'<div class="mgp-t g">Nobody got it</div><div class="mgp-s">Everyone gets another go!</div>';
+        if(inGame)return b3+'<div class="mgp-t mgp-ok">You called it!</div><div class="mgp-s">'+S.nAlive+' left</div>';
+        if(lostNow)return b3+'<div class="mgp-t mgp-no">Not this time</div><div class="mgp-s">Watch the finish.</div>';
         return spectator();
       }
     }
