@@ -2670,7 +2670,7 @@
       player.addListener('playback_error', function(e){ setHostMsg('Spotify playback error: ' + escapeHtml((e && e.message) || 'unknown'), 'warn'); });
       player.addListener('player_state_changed', function(s){
         if(!s) return;
-        playback.playing = !s.paused;
+        setPb(!s.paused);
         updatePlayButton();
       });
       playback.sdkPlayer = player;
@@ -2980,7 +2980,16 @@
           if(r && r.ok && startMs > 0){
             setTimeout(function(){
               if(seq !== playSeq) return;
-              spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/seek?position_ms=' + startMs + '&device_id=' + encodeURIComponent(dev)).catch(function(){});
+              // Only correct the position if the device really ignored position_ms. Seeking blindly
+              // jumps back to the start point after ~1 second of playing, which sounds like a stutter.
+              spotifyApi('GET', 'https://api.spotify.com/v1/me/player').then(function(st){
+                if(seq !== playSeq) return;
+                var d = st && st.data;
+                if(!d || typeof d.progress_ms !== 'number') return;
+                if(d.progress_ms < startMs - 2500){
+                  spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/seek?position_ms=' + (startMs + d.progress_ms) + '&device_id=' + encodeURIComponent(dev)).catch(function(){});
+                }
+              }).catch(function(){});
             }, 900);
           }
           return r;
@@ -2991,7 +3000,7 @@
         if(!res.ok){ if(fading) setVol(base); throw playError(res); }
         if(fading) rampVolume(0, base, fadeMs());
         else setVol(base);
-        playback.playing = true;
+        setPb(true);
         playback.loadedTrackId = cur.id;
         playback.loadedUri = uri;
         playback.posBase = playback.lastStartMs || 0; playback.posAt = Date.now();
@@ -3004,7 +3013,7 @@
       });
     }).catch(function(err){
       if(seq !== playSeq) return;
-      playback.playing = false;
+      setPb(false);
       updatePlayButton();
       setHostMsg(describePlayError(err), 'warn');
     });
@@ -3055,7 +3064,7 @@
     }
     if(auto){ playback.clipRemainingMs = 0; updateCountdown('Clip finished'); }
     else if(playback.clipRemainingMs > 0){ updateCountdown(fmtClock(playback.clipRemainingMs) + ' left (paused)'); }
-    playback.playing = false;
+    setPb(false);
     updatePlayButton();
     var dev = deviceForPlayback();
     if(!dev) return;
@@ -3073,7 +3082,7 @@
     spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(dev)).then(function(res){
       if(!res.ok){ setHostMsg(describePlayError(playError(res)), 'warn'); return; }
       playback.posAt = Date.now();
-      playback.playing = true;
+      setPb(true);
       updatePlayButton();
       if(playback.clipRemainingMs > 0) startClip(playback.clipRemainingMs);
     }).catch(function(err){ setHostMsg(describePlayError(err), 'warn'); });
@@ -3177,7 +3186,7 @@
       var add = playback.clipRemainingMs > 0 ? playback.clipRemainingMs + ms : ms;
       spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(dev)).then(function(res){
         if(!res.ok){ setHostMsg(describePlayError(playError(res)), 'warn'); return; }
-        playback.playing = true; updatePlayButton();
+        setPb(true); updatePlayButton();
         fadeSeq++; setVol(base);
         startClip(add);
       }).catch(function(err){ setHostMsg(describePlayError(err), 'warn'); });
@@ -3579,6 +3588,7 @@
     hostEl('hostSceneSelect').onchange = function(e){ settings.displayScene = e.target.value; saveState(); broadcastDisplay(); };
     hostEl('hostThemeResetBtn').onclick = function(){ settings.displayTheme = { preset: 'classic' }; settings.displayScene = 'auto'; saveState(); syncThemeUi(); broadcastDisplay(); };
   }
+  function setPb(v){ var ch = playback.playing !== v; playback.playing = v; if(ch){ try{ broadcastDisplay(); }catch(e){} } }
   function displayState(){
     var cur = currentTrack();
     var p = currentPattern();
