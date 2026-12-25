@@ -2973,33 +2973,39 @@
         if(seq !== playSeq) return null;
         playback.lastStartMs = startMs;
         var already0 = playback.volZero; playback.volZero = false;
-        return (fading && !already0 ? setVol(0) : Promise.resolve()).then(function(){
+        playback.gating = false;
+        return ((fading || startMs > 0) && !already0 ? setVol(0) : Promise.resolve()).then(function(){
           return spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(dev), { uris: [uri], position_ms: startMs });
         }).then(function(r){
           // Some devices ignore position_ms on play; follow up with an explicit seek to be sure.
-          if(r && r.ok && startMs > 0){
-            setTimeout(function(){
-              if(seq !== playSeq) return;
-              // Only correct the position if the device really ignored position_ms. Seeking blindly
-              // jumps back to the start point after ~1 second of playing, which sounds like a stutter.
-              spotifyApi('GET', 'https://api.spotify.com/v1/me/player').then(function(st){
-                if(seq !== playSeq) return;
-                var d = st && st.data;
-                if(!d || typeof d.progress_ms !== 'number') return;
-                if(d.progress_ms < startMs - 2500){
-                  spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/seek?position_ms=' + (startMs + d.progress_ms) + '&device_id=' + encodeURIComponent(dev)).catch(function(){});
-                }
-              }).catch(function(){});
-            }, 900);
-          }
+          playback.gating = !!(r && r.ok && startMs > 0);
           return r;
         });
       }).then(function(res){
         if(!res) return;
         if(seq !== playSeq) return;
-        if(!res.ok){ if(fading) setVol(base); throw playError(res); }
-        if(fading) rampVolume(0, base, fadeMs());
-        else setVol(base);
+        if(!res.ok){ if(fading || playback.gating) setVol(base); throw playError(res); }
+        var release = function(){ if(fading) rampVolume(0, base, fadeMs()); else setVol(base); };
+        if(playback.gating){
+          // Starting mid-song: some devices begin at 0:00 for a moment before jumping to the start point,
+          // which sounds like a skip. Keep the volume down until Spotify reports the right position.
+          var sm = playback.lastStartMs || 0, seeked = false, gseq = seq;
+          var gate = function(n){
+            if(gseq !== playSeq) return;
+            spotifyApi('GET', 'https://api.spotify.com/v1/me/player').then(function(st){
+              if(gseq !== playSeq) return;
+              var d = st && st.data, pr = (d && typeof d.progress_ms === 'number') ? d.progress_ms : null;
+              if(pr !== null && pr >= sm - 800){ release(); return; }
+              if(pr !== null && pr < sm - 2500 && n >= 2 && !seeked){
+                seeked = true;
+                spotifyApi('PUT', 'https://api.spotify.com/v1/me/player/seek?position_ms=' + (sm + pr) + '&device_id=' + encodeURIComponent(dev)).catch(function(){});
+              }
+              if(n >= 12){ release(); return; }
+              setTimeout(function(){ gate(n + 1); }, 300);
+            }).catch(function(){ if(n >= 12) release(); else setTimeout(function(){ gate(n + 1); }, 300); });
+          };
+          setTimeout(function(){ gate(0); }, 450);
+        } else release();
         setPb(true);
         playback.loadedTrackId = cur.id;
         playback.loadedUri = uri;
