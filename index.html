@@ -5070,7 +5070,7 @@ TVG.horse=TVG.chug={
     var title={ready:chug?'Pick a chugger!':'Pick a horse!',pick:chug?'Who finishes first?':'Which horse wins?',race:'',reveal:''}[ph];
     var sub={ready:chug?'Back one chugger to finish their drink first.':'Back one horse to cross the line first.',pick:'',race:'',reveal:''}[ph];
     st.innerHTML=(title?'<div class="mg-t gold" style="font-size:8vmin;margin-bottom:2vmin">'+title+'</div>':'')+
-      (ph==='race'?'<div class="mg-t gold" id="mgRc" style="font-size:8vmin;margin-bottom:1vmin;min-height:9vmin">Ready\u2026</div>':'')+
+      (ph==='race'?'<div class="mg-t gold" id="mgRcd" style="font-size:8vmin;margin-bottom:1vmin;min-height:9vmin">Ready\u2026</div>':'')+
       raceLanes(S)+(sub?'<div class="mg-s">'+sub+'</div>':'')+
       (ph==='pick'?(S.collect?'<div class="mg-count" id="mgCd" style="font-size:9vmin"></div><div class="mg-pill" id="mgGot"></div>':'<div class="mg-s"><b>Place your bets!</b></div>'):'')+
        (ph==='race'&&chug?'<div class="mg-cm" id="mgCm">Glasses up!</div>':'')+(ph==='reveal'?'<div class="mg-t gold" id="mgRs" style="font-size:8vmin;margin-top:1.5vmin"></div><div id="mgRs2"></div>':'');
@@ -5079,13 +5079,13 @@ TVG.horse=TVG.chug={
     else if(ph==='race'&&cv){
       var D=S.dur*1000,sm=D/K,t0=3000;
       for(i=0;i<cv.length;i++)racePos(S,i,0);
-      [3,2,1].forEach(function(n,j){tvT(function(){setTxt('mgRc',String(n));snd('tick');},j*1000);});
-      tvT(function(){setTxt('mgRc',chug?'CHUG!':'GO!');snd('shoot');musicPlay(chug?'chug':'horse',S.dur);
+      [3,2,1].forEach(function(n,j){tvT(function(){setTxt('mgRcd',String(n));snd('tick');},j*1000);});
+      tvT(function(){setTxt('mgRcd',chug?'CHUG!':'GO!');snd('shoot');musicPlay(chug?'chug':'horse',S.dur);
         for(var a=0;a<cv.length;a++){var e=$('mgR'+a);if(e)e.style[chug?'transition':'transition']=(chug?'width ':'left ')+sm+'ms linear';}
         for(var k=1;k<=K;k++)(function(k){tvT(function(){for(var a=0;a<cv.length;a++)racePos(S,a,cv[a][k]);if(k%2===0)snd('wtick');if(k===K)snd('ding');
           var ev=S.tv.ev&&S.tv.ev[k];if(ev)setTxt('mgCm',ev);},(k-1)*sm+30);})(k);
       },t0);
-      tvT(function(){setTxt('mgRc','');},t0+1200);
+      tvT(function(){setTxt('mgRcd','');},t0+1200);
     }else if(ph==='reveal'&&cv){
       for(i=0;i<cv.length;i++){racePos(S,i,cv[i][K],true);var l=$('mgL'+i);if(l)l.classList.add(i===S.fin?'w':'l');}
       var nm=S.lanes[S.fin];
@@ -5965,6 +5965,132 @@ TVG.pong={
 '.mg-pgb{position:absolute;width:4vmin;height:4vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ddd 60%,#999);box-shadow:0 .5vmin 1vmin rgba(0,0,0,.5);left:43vmin;top:46vmin;z-index:5}',
 '.mg-psp{position:absolute;font-size:7vmin;z-index:6;animation:mgpsp .9s ease-out both}@keyframes mgpsp{0%{transform:scale(.3);opacity:0}40%{transform:scale(1.2);opacity:1}100%{transform:translateY(-3vmin) scale(1);opacity:.9}}'
 ].join('\n');document.head.appendChild(s);})();
+/* ---------- realistic look for the TV mini games ---------- */
+(function(){
+var P='#mgTv ',G=function(g){return '#mgTv[data-g="'+g+'"]';};
+var felt='radial-gradient(ellipse at 50% 42%,#21854d 0%,#0f5a31 55%,#093a20 100%)';
+var wood='repeating-linear-gradient(90deg,#6a4220 0 9vmin,#7a4e28 9vmin 18vmin)';
+var css=[
+/* felt tables */
+G('rps')+','+G('hl')+','+G('dice')+','+G('pong')+'{background:'+felt+'}',
+P+'.mg-hd{text-shadow:0 .3vmin .6vmin rgba(0,0,0,.6)}',
+/* rock paper scissors: big hands with shadows, the dealer throw sits on the felt */
+G('rps')+' .mg-em span,'+G('rps')+' .mg-em.mg-pop{filter:drop-shadow(0 3vmin 2vmin rgba(0,0,0,.55))}',
+G('rps')+' .mg-seq{color:#fff;text-shadow:0 .8vmin 0 #000,0 0 4vmin rgba(255,211,90,.5)}',
+/* playing cards */
+P+'.mg-card{border-radius:1.5vmin;background:linear-gradient(160deg,#fffefa,#f0ead8);border:.25vmin solid #d8d0b8;box-shadow:0 2.2vmin 3.4vmin rgba(0,0,0,.6),inset 0 0 0 .8vmin #fffdf6,inset 0 0 0 .95vmin rgba(0,0,0,.08)}',
+P+'.mg-card.back{background:repeating-linear-gradient(45deg,#8a1c2b 0 1.2vmin,#ad2b3d 1.2vmin 2.4vmin);border:1.4vmin solid #fffdf6;box-shadow:0 2.2vmin 3.4vmin rgba(0,0,0,.6),inset 0 0 0 .5vmin #8a1c2b}',
+P+'.mg-card.back span{color:#ffe9b0;text-shadow:0 .3vmin .6vmin #0008}',
+P+'.mg-card.cu .s{color:#8a1c2b}',
+/* shell game: steel cups on a bar top */
+P+'.mg-cup{background:linear-gradient(90deg,#5d616a,#f4f6f9 36%,#b4b9c2 58%,#4f535b);box-shadow:0 1.4vmin 2.4vmin rgba(0,0,0,.6)}',
+P+'.mg-cup:before{height:3vmin;background:linear-gradient(#fff,#c9ced6)}',
+P+'.mg-cups:after{content:"";position:absolute;left:-12vmin;right:-12vmin;bottom:-1vmin;height:6.5vmin;background:'+wood+';border-radius:.8vmin;box-shadow:0 1.6vmin 3vmin rgba(0,0,0,.65),inset 0 .5vmin 0 rgba(255,255,255,.15);z-index:1}',
+P+'.mg-lbl{text-shadow:0 .4vmin .6vmin #000}',
+/* doors: wood panels, brass knob, glowing doorway, stage spotlights */
+G('door')+'{background:radial-gradient(ellipse 36vmin 70vmin at 20% 0,rgba(255,232,160,.28),transparent 70%),radial-gradient(ellipse 36vmin 70vmin at 50% 0,rgba(255,232,160,.28),transparent 70%),radial-gradient(ellipse 36vmin 70vmin at 80% 0,rgba(255,232,160,.28),transparent 70%),radial-gradient(ellipse at 50% 30%,#2c2540 0%,#16141c 72%)}',
+P+'.mg-door{background:radial-gradient(circle at 50% 55%,#fff4c0,#e8b94e 55%,#6b4a05);border:1.4vmin solid #3d230f;box-shadow:0 2.4vmin 4vmin rgba(0,0,0,.65)}',
+P+'.mg-door .leaf{background:linear-gradient(90deg,#5a3418,#93592a 48%,#5a3418);box-shadow:inset 0 0 0 .8vmin rgba(0,0,0,.25)}',
+P+'.mg-door .leaf:before{content:"";position:absolute;inset:4vmin 3.4vmin;z-index:-1;border:.7vmin solid rgba(0,0,0,.35);border-radius:.6vmin;background:linear-gradient(180deg,rgba(0,0,0,.14),rgba(255,255,255,.05) 48%,rgba(0,0,0,.14) 52%,rgba(255,255,255,.04));box-shadow:inset 0 .4vmin .8vmin rgba(255,255,255,.12)}',
+P+'.mg-door .leaf:after{width:2.8vmin;height:2.8vmin;background:radial-gradient(circle at 30% 30%,#fff3b0,#c8921c 60%,#6b4a05);box-shadow:0 .4vmin .8vmin rgba(0,0,0,.6)}',
+P+'.mg-door .leaf{color:#ffe08a;text-shadow:0 .4vmin 0 #000}',
+/* closest guess: flip-board digits */
+P+'.fb{display:inline-block;min-width:.72em;padding:0 .06em;margin:0 .04em;border-radius:.12em;color:#f4efe2;background:linear-gradient(#222 49%,#000 49% 51%,#2c2c2c 51%);box-shadow:0 .1em .16em rgba(0,0,0,.65);font-family:"Anton",sans-serif}',
+G('guess')+' .mg-count.mg-pop{color:#f4efe2}',
+/* wheel: carnival wheel in a stand */
+P+'.mg-wheelwrap{filter:drop-shadow(0 2.4vmin 3vmin rgba(0,0,0,.65))}',
+P+'.mg-ptr{top:-4.4vmin;border-top:8.4vmin solid #f4f4f4;border-left:2.6vmin solid transparent;border-right:2.6vmin solid transparent;filter:drop-shadow(0 .6vmin .6vmin rgba(0,0,0,.7))}',
+/* odometer for the card number */
+P+'.odo{display:inline-flex;gap:1vmin;padding:1.6vmin;border-radius:2vmin;background:linear-gradient(145deg,#e8c25a,#8a5a00);box-shadow:0 1.6vmin 3vmin rgba(0,0,0,.6);margin-bottom:1vmin}',
+P+'.odo i{font-style:normal;font-family:"Anton",sans-serif;font-size:13vmin;line-height:1.15;min-width:.78em;padding:0 .08em;border-radius:.8vmin;background:linear-gradient(#b9b9b9,#fff 28%,#fff 72%,#b9b9b9);color:#111;box-shadow:inset 0 0 1.4vmin rgba(0,0,0,.4)}',
+/* horse track */
+P+'.mg-race{padding:1vmin 0;border-top:1.2vmin solid #f4f4f4;border-bottom:1.2vmin solid #f4f4f4;background:#9a6a38;gap:0;box-shadow:0 2vmin 3vmin rgba(0,0,0,.5)}',
+P+'.mg-race .mg-ln{background:linear-gradient(#a8743e,#9a6a38);border-radius:0;border-bottom:.3vmin solid rgba(255,255,255,.28);overflow:visible;height:8.6vmin}',
+P+'.mg-race .mg-ln .nm{color:#fff;text-shadow:0 .3vmin .5vmin #000}',
+P+'.mg-race .mg-ln .no{text-shadow:0 .3vmin .5vmin #000}',
+P+'.mg-race .mg-ln .tr{border-left:none;border-right:none}',
+P+'.mg-race .mg-ln .tr:after{content:"";position:absolute;right:0;top:0;bottom:0;width:2.4vmin;background:repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/1.2vmin 1.2vmin}',
+P+'.mg-ln .rn{font-size:7.4vmin;filter:drop-shadow(0 1vmin .5vmin rgba(0,0,0,.45))}',
+P+'.mg-ln .rn:before{content:"";position:absolute;right:100%;top:50%;width:9vmin;height:3vmin;margin-top:-1vmin;background:radial-gradient(ellipse at right,rgba(240,215,170,.75),transparent 70%);transform:scaleX(-1)}',
+/* chugger: real glass mugs on a bar */
+P+'.mg-mugs{padding-bottom:1vmin;position:relative}',
+P+'.mg-mugs:after{content:"";position:absolute;left:-2vw;right:-2vw;bottom:-4vmin;height:6vmin;background:'+wood+';box-shadow:0 1.4vmin 3vmin rgba(0,0,0,.65);z-index:0}',
+P+'.mg-mg{z-index:1}',
+P+'.mg-mg .bd{border:1vmin solid rgba(225,240,250,.7);border-top:none;background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(255,255,255,.04) 30%,rgba(255,255,255,.12));box-shadow:inset 0 0 2vmin rgba(255,255,255,.18),0 1.4vmin 2vmin rgba(0,0,0,.5)}',
+P+'.mg-mg .bd i{background:linear-gradient(90deg,#c27a07,#f6b629 38%,#ffd35a 55%,#c27a07)}',
+P+'.mg-mg .bd i:before{height:22%;background:radial-gradient(circle at 18% 70%,#fff 0 12%,transparent 13%),radial-gradient(circle at 52% 40%,#fff 0 14%,transparent 15%),radial-gradient(circle at 84% 68%,#fff 0 12%,transparent 13%),#fbf6e6;border-radius:1.4vmin 1.4vmin 0 0}',
+P+'.mg-mg .gl:before{content:"";position:absolute;left:8%;top:6%;width:9%;height:78%;border-radius:2vmin;background:linear-gradient(rgba(255,255,255,.6),rgba(255,255,255,.04));z-index:3}',
+P+'.mg-mg .hd{border:1.5vmin solid rgba(225,240,250,.7);border-left:none}',
+P+'.mg-mg .nb{text-shadow:0 .3vmin .5vmin #000;position:relative;z-index:2}',
+/* dice: felt side panels and chunky dice */
+P+'.mg-dside{background:'+felt+';border:1.2vmin solid #6b4423;box-shadow:0 2vmin 3vmin rgba(0,0,0,.55),inset 0 0 5vmin rgba(0,0,0,.45)}',
+P+'.mg-dside.w{border-color:var(--gold,#e8b94e);box-shadow:0 0 6vmin rgba(232,185,78,.65),inset 0 0 5vmin rgba(0,0,0,.45)}',
+P+'.mg-die{background:linear-gradient(145deg,#fffefa,#d9d4c4);box-shadow:inset -.8vmin -1vmin 1.8vmin rgba(0,0,0,.2),0 2.2vmin 2.4vmin rgba(0,0,0,.6)}',
+P+'.mg-die i.on{background:radial-gradient(circle at 35% 30%,#555,#000)}',
+P+'.mg-dtot{text-shadow:0 .4vmin .8vmin #000}',
+/* plinko: game-show cabinet */
+P+'.mg-pk{background:linear-gradient(#27274d,#0b0b1c);border:1.2vmin solid #c8921c;border-radius:1.6vmin;box-shadow:0 0 5vmin rgba(255,211,90,.35),0 2.4vmin 4vmin rgba(0,0,0,.65),inset 0 0 6vmin #000}',
+P+'.mg-pks{background:linear-gradient(#3a3a66,#14142c);border-color:#c8921c}',
+P+'.mg-pks:nth-last-of-type(odd){background:linear-gradient(#3a3a66,#14142c)}',
+P+'.mg-pks b{text-shadow:0 .3vmin .5vmin #000}',
+P+'.mg-pkp{box-shadow:0 .4vmin .5vmin rgba(0,0,0,.6)}',
+P+'.mg-pkb{box-shadow:0 1.2vmin 1.4vmin rgba(0,0,0,.65)}',
+/* beer pong: blue table in perspective */
+P+'.mg-pg{background:linear-gradient(#1b7ab4,#0c4a74);border:1vmin solid #f4f4f4;transform:perspective(120vmin) rotateX(14deg);transform-origin:50% 100%;box-shadow:0 3vmin 5vmin rgba(0,0,0,.6),inset 0 0 6vmin rgba(0,0,0,.35)}',
+P+'.mg-pc{background:linear-gradient(90deg,#8d0f20,#e8283c 38%,#f45b6b 52%,#9a101f);filter:drop-shadow(0 1vmin .8vmin rgba(0,0,0,.5))}',
+P+'.mg-pc:before{background:#ffe9e9}'
+].join('\n');
+var st=document.createElement('style');st.id='mgVis';st.textContent=css;document.head.appendChild(st);
+
+/* tag the overlay with the running game so the CSS above can key off it */
+Object.keys(TVG).forEach(function(k){
+  var g=TVG[k];if(!g||!g.build||g._v)return;var o=g.build;g._v=1;
+  g.build=function(S,s){var ov=document.getElementById('mgTv');if(ov)ov.setAttribute('data-g',S.type||k);return o(S,s);};
+});
+/* make sure a type shared by two entries (horse/chug, wheel/cardwheel) still gets its tag */
+var ob=buildPhase;
+buildPhase=function(S){var ov=document.getElementById('mgTv');if(ov)ov.setAttribute('data-g',S.type||'');return ob(S);};
+
+/* flip-board digits for the closest-guess answer */
+var gb=TVG.guess.build;
+TVG.guess.build=function(S,st){gb(S,st);
+  if(S.phase==='reveal'){var e=st.querySelector('.mg-count');if(e){var t=String(S.ans),h='';for(var i=0;i<t.length;i++)h+=t[i]===' '?' ':'<span class="fb">'+esc(t[i])+'</span>';e.innerHTML=h;}}};
+
+/* odometer reels for the winning card number */
+var cwb=TVG.cardwheel.build;
+TVG.cardwheel.build=function(S,st){cwb(S,st);
+  if(S.phase==='result'&&S.kind!=='count'){
+    var got=S.got||[],need=S.need||1,more=need>1?'<div style="font-size:4.6vmin;margin-top:1vmin;color:#f4efe2">Picked so far: '+got.join(', ')+' ('+got.length+' of '+need+')</div>':'';
+    var d=String(S.win),h='<div class="odo">';for(var i=0;i<d.length;i++)h+='<i>'+esc(d[i])+'</i>';
+    var e=$('mgWr');if(e){e.innerHTML=h+'</div><div>Card '+esc(S.win)+' wins!</div>'+more;e.style.fontSize='6vmin';}
+  }};
+
+/* the prize wheel: wooden rim with chasing bulbs, pegs and a brass hub */
+drawWheel=function(cv,segs,rot){
+  var n=segs.length,s=cv.width,x=cv.getContext('2d'),R=s/2-4,r=R-s*.075,a=Math.PI*2/n,i;
+  x.clearRect(0,0,s,s);x.save();x.translate(s/2,s/2);
+  var g=x.createRadialGradient(0,0,r,0,0,R);g.addColorStop(0,'#8a5a2b');g.addColorStop(.5,'#6a4220');g.addColorStop(1,'#43260f');
+  x.beginPath();x.arc(0,0,R,0,7);x.fillStyle=g;x.fill();
+  x.lineWidth=s*.008;x.strokeStyle='#e8b94e';x.beginPath();x.arc(0,0,R-s*.004,0,7);x.stroke();
+  var ph=Math.floor(rot*7)%2;
+  for(i=0;i<28;i++){var b=i/28*Math.PI*2,on=(i+ph)%2===0,bx=Math.cos(b)*(R-s*.0375),by=Math.sin(b)*(R-s*.0375);
+    x.beginPath();x.arc(bx,by,s*.0125,0,7);x.fillStyle=on?'#fff8c8':'#d98a1c';x.shadowColor=on?'#ffd35a':'transparent';x.shadowBlur=on?s*.02:0;x.fill();x.shadowBlur=0;}
+  for(i=0;i<n;i++){
+    var c=WCOL[i%WCOL.length];if(n%WCOL.length===1&&i===n-1)c='#fff';
+    x.beginPath();x.moveTo(0,0);x.arc(0,0,r,rot+i*a,rot+(i+1)*a);x.closePath();
+    var sg=x.createRadialGradient(0,0,r*.1,0,0,r);sg.addColorStop(0,'rgba(255,255,255,.28)');sg.addColorStop(.55,'rgba(255,255,255,0)');sg.addColorStop(1,'rgba(0,0,0,.22)');
+    x.fillStyle=c;x.fill();x.fillStyle=sg;x.fill();
+    x.strokeStyle='rgba(0,0,0,.3)';x.lineWidth=2;x.stroke();
+    x.save();x.rotate(rot+(i+.5)*a);x.textAlign='right';x.fillStyle=(c==='#e8b94e'||c==='#4ade80'||c==='#ff9e3d'||c==='#fff')?'#1b1626':'#fff';
+    var txt=String(segs[i]);if(txt.length>20)txt=txt.slice(0,19)+'\u2026';
+    var fs=Math.max(14,Math.min(s*.065,s*.9/n*1.1));x.font='700 '+fs+'px "Work Sans",sans-serif';x.textBaseline='middle';x.fillText(txt,r-s*.035,0);x.restore();
+  }
+  for(i=0;i<n;i++){var pa=rot+i*a;x.beginPath();x.arc(Math.cos(pa)*(r+s*.006),Math.sin(pa)*(r+s*.006),s*.011,0,7);x.fillStyle='#fff';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=6;x.fill();x.shadowBlur=0;}
+  var hg=x.createRadialGradient(-s*.012,-s*.012,2,0,0,s*.07);hg.addColorStop(0,'#fff3b0');hg.addColorStop(.6,'#c8921c');hg.addColorStop(1,'#6b4a05');
+  x.beginPath();x.arc(0,0,s*.065,0,7);x.fillStyle=hg;x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=14;x.fill();x.shadowBlur=0;
+  x.restore();
+};
+})();
 /* ---------- REMOTE CONTROL (phone or tablet) ---------- */
 var ISRC=/[?&]rc=1/.test(Q);
 var RCCSS='\n'+[
