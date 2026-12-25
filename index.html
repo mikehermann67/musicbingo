@@ -431,6 +431,20 @@
   .dv-list{ list-style:none; padding:0; margin:10px 0 0; overflow:hidden; font-size:clamp(16px,2vw,30px); }
   .dv-list li{ padding:5px 0; border-bottom:1px solid var(--line-dark); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .dv-list .a{ opacity:0.65; }
+  .dv-now.rec{ display:flex; align-items:center; gap:2.2vw; position:relative; padding-bottom:calc(3vh + clamp(30px,6vh,64px)); }
+  .dv-now-txt{ min-width:0; flex:1; }
+  .dv-rec{ flex:none; position:relative; width:clamp(120px,21vh,230px); aspect-ratio:1; border-radius:50%; box-shadow:0 6px 20px rgba(0,0,0,0.5);
+    background: radial-gradient(circle at 50% 50%, #000 0 3%, transparent 3.5%), repeating-radial-gradient(circle at 50% 50%, #111 0 2px, #1f1f26 2px 4px);
+    animation: dvspin 2s linear infinite; }
+  .dv-rec::before{ content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(from 20deg, transparent 0 10%, rgba(255,255,255,0.18) 14%, transparent 20% 60%, rgba(255,255,255,0.12) 64%, transparent 70%); }
+  .dv-rec img{ position:absolute; left:50%; top:50%; width:48%; height:48%; margin:-24% 0 0 -24%; object-fit:contain; border-radius:50%; background:#f4ecd2; padding:3%; box-sizing:border-box; }
+  .dv-eq{ position:absolute; left:2.4vw; right:2.4vw; bottom:1.6vh; height:clamp(30px,6vh,64px); display:flex; align-items:flex-end; gap:3px; }
+  .dv-eq i{ flex:1; height:100%; border-radius:3px 3px 0 0; background:var(--gold-ink); opacity:0.75; transform-origin:bottom; animation:dveq 1s ease-in-out infinite; }
+  .dv-now.idle .dv-eq i{ background:var(--gold); }
+  .dv-now.still .dv-rec{ animation-play-state:paused; }
+  .dv-now.still .dv-eq i{ animation:none; transform:scaleY(0.12); }
+  @keyframes dvspin{ to{ transform:rotate(360deg); } }
+  @keyframes dveq{ 0%,100%{ transform:scaleY(0.12); } 50%{ transform:scaleY(1); } }
   .dv-hint{ font-size:13px; opacity:0.45; text-align:center; margin-top:1vh; }
   @media (max-width: 800px){ .dv-main{ grid-template-columns:1fr; } }
 
@@ -825,6 +839,17 @@
           <option value="snow">Falling snow and Christmas trees</option>
           <option value="none">None</option>
         </select>
+        <div class="host-small" style="margin-top:10px;">Now-playing card:</div>
+        <select id="hostRecSelect" class="host-select" style="margin-top:4px;">
+          <option value="on">Spinning record with equalizer</option>
+          <option value="off">Plain card (no animation)</option>
+        </select>
+        <div class="host-small" style="margin-top:8px;">Logo for the center of the record (optional; your card logo is used if you skip this):</div>
+        <input type="file" id="hostRecLogo" accept="image/*" style="margin-top:4px;">
+        <div id="hostRecLogoRow" style="display:none; align-items:center; gap:10px; margin-top:6px;">
+          <img id="hostRecLogoImg" alt="" style="width:40px;height:40px;object-fit:contain;background:#f4ecd2;border-radius:50%;padding:3px;">
+          <button class="host-btn" id="hostRecLogoClear" type="button">Remove</button>
+        </div>
         <div class="theme-grid">
           <label>Background<input type="color" id="hostThemeBg"></label>
           <label>Panels<input type="color" id="hostThemePanel"></label>
@@ -2413,8 +2438,16 @@
     setHostMsg('', '');
     reconcileGame();
     renderHost();
+    if(game.queue.length === 0 && settings.noRepeatNight && game.history.length){
+      settings.noRepeatNight = false; saveState(); reconcileGame(); renderHost(); syncHostControls();
+      if(game.queue.length > 0){
+        setHostMsg('Every song in your pool has already been played tonight, so &ldquo;Never repeat a song from an earlier round&rdquo; was switched off for this round. ' + game.queue.length + ' songs are ready. Turn it back on in the host panel if you want.', 'warn');
+      }
+    } else if(game.queue.length > 0 && game.queue.length < 15 && settings.noRepeatNight && game.history.length){
+      setHostMsg('Heads up: only ' + game.queue.length + ' songs are left that haven\'t been played tonight. Untick &ldquo;Never repeat a song from an earlier round&rdquo; if you need more.', 'warn');
+    }
     if(game.queue.length === 0){
-      setHostMsg('No songs are left that haven\'t already been played tonight. Add more songs, or untick &ldquo;Never repeat a song from an earlier round&rdquo;.', 'warn');
+      setHostMsg('No songs are available for this round. Check that your song pool has songs, and untick &ldquo;Only call songs that appear on the cards&rdquo; if your cards don\'t cover them.', 'warn');
     }
   }
   var newGameArmed = false, newGameTimer = null;
@@ -3507,6 +3540,8 @@
     }
     sel.value = th.preset;
     hostEl('hostSceneSelect').value = settings.displayScene || 'auto';
+    hostEl('hostRecSelect').value = settings.displayRecord === false ? 'off' : 'on';
+    kv.get('mb_reclogo').then(function(v){ hostEl('hostRecLogoRow').style.display = v ? 'flex' : 'none'; if(v) hostEl('hostRecLogoImg').src = v; }).catch(function(){});
     hostEl('hostThemeBg').value = th.bg; hostEl('hostThemePanel').value = th.panel;
     hostEl('hostThemeAccent').value = th.accent; hostEl('hostThemeText').value = th.text;
     var pv = hostEl('hostThemePreview');
@@ -3522,6 +3557,25 @@
       saveState(); syncThemeUi(); broadcastDisplay();
     }
     ['hostThemeBg', 'hostThemePanel', 'hostThemeAccent', 'hostThemeText'].forEach(function(id){ hostEl(id).oninput = fromInputs; });
+    hostEl('hostRecSelect').onchange = function(e){ settings.displayRecord = e.target.value !== 'off'; saveState(); broadcastDisplay(); };
+    hostEl('hostRecLogo').onchange = function(e){
+      var f = e.target.files && e.target.files[0]; if(!f) return;
+      var rd = new FileReader();
+      rd.onload = function(){
+        var im = new Image();
+        im.onload = function(){
+          var m = 400, sc = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement('canvas');
+          c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          var url = c.toDataURL('image/png');
+          kv.set('mb_reclogo', url);
+          settings.recLogoV = Date.now(); saveState(); syncThemeUi(); broadcastDisplay();
+        };
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    };
+    hostEl('hostRecLogoClear').onclick = function(){ kv.del('mb_reclogo'); hostEl('hostRecLogo').value = ''; settings.recLogoV = Date.now(); saveState(); syncThemeUi(); broadcastDisplay(); };
     hostEl('hostSceneSelect').onchange = function(e){ settings.displayScene = e.target.value; saveState(); broadcastDisplay(); };
     hostEl('hostThemeResetBtn').onclick = function(){ settings.displayTheme = { preset: 'classic' }; settings.displayScene = 'auto'; saveState(); syncThemeUi(); broadcastDisplay(); };
   }
@@ -3533,6 +3587,8 @@
       t: Date.now(), count: game.called.length, left: game.queue.length,
       round: settings.roundName || '', pattern: p.name, patternDesc: p.desc, cells: p.cells || null, lines: patternLines().map(function(L){ return L.idx; }),
       showCurrent: !!(settings.displayShowCurrent || revealed),
+      rec: settings.displayRecord !== false, recV: settings.recLogoV || 0,
+      playing: !!cur && !gameHeld && (settings.hostPlayback ? !!playback.playing : true),
       current: cur ? { title: cur.title, artist: cur.artist } : null,
       previous: prev,
       theme: dvThemeNow(),
@@ -3558,6 +3614,38 @@
     var done = !t.running && left <= 0 && t.total > 0;
     el.className = 'dv-timer' + (done ? ' done' : (t.running && left <= 5000 ? ' warn' : ''));
   }
+  var dvNowKey = '', dvRecV = -1;
+  function dvLoadRecLogo(v){
+    if(v === dvRecV) return;
+    dvRecV = v;
+    Promise.all([kv.get('mb_reclogo'), kv.get('mb_logo')]).then(function(r){
+      window.__dvRecUrl = r[0] || r[1] || DEFAULT_PROJECTOR_LOGO;
+      var im = document.getElementById('dvRecImg'); if(im) im.src = window.__dvRecUrl;
+    }).catch(function(){});
+  }
+  function renderNow(st){
+    var now = hostEl('dvNow'), rec = st.rec !== false, n, t, a = '';
+    if(!st.current){ n = 'Get ready'; t = 'Listen for the first song\u2026'; }
+    else if(st.showCurrent){ n = 'Song #' + st.count; t = escapeHtml(st.current.title); a = escapeHtml(st.current.artist || ''); }
+    else { n = 'Song #' + st.count; t = '\u266A Now playing\u2026'; a = 'Check your card'; }
+    if(!rec){
+      dvNowKey = '';
+      now.className = 'dv-now' + (st.current ? '' : ' idle');
+      now.innerHTML = '<div class="n">' + n + '</div><div class="t">' + t + '</div>' + (a ? '<div class="a">' + a + '</div>' : '');
+      return;
+    }
+    if(dvNowKey !== 'rec'){
+      var bars = ''; for(var k = 0; k < 44; k++){ bars += '<i style="animation-duration:' + (0.5 + Math.random() * 0.9).toFixed(2) + 's;animation-delay:-' + (Math.random() * 1.5).toFixed(2) + 's"></i>'; }
+      now.innerHTML = '<div class="dv-rec"><img id="dvRecImg" alt=""></div><div class="dv-now-txt"><div class="n" id="dvNn"></div><div class="t" id="dvNt"></div><div class="a" id="dvNa"></div></div><div class="dv-eq">' + bars + '</div>';
+      dvNowKey = 'rec';
+      if(window.__dvRecUrl) document.getElementById('dvRecImg').src = window.__dvRecUrl;
+    }
+    dvLoadRecLogo(st.recV || 0);
+    now.className = 'dv-now rec' + (st.current ? '' : ' idle') + ((st.current && st.playing) ? '' : ' still');
+    document.getElementById('dvNn').textContent = n;
+    document.getElementById('dvNt').innerHTML = t;
+    document.getElementById('dvNa').innerHTML = a;
+  }
   function renderDisplay(st){
     if(!st) return;
     dvTimerState = st.timer || null;
@@ -3582,17 +3670,7 @@
       window.__dvTimer = setInterval(function(){ li = (li + 1) % lines.length; drawGrid(lines[li]); }, 1100);
     }
     hostEl('dvGridNote').textContent = lines.length > 1 ? 'Any one of these wins (they take turns on screen)' : '';
-    var now = hostEl('dvNow');
-    if(!st.current){
-      now.className = 'dv-now idle';
-      now.innerHTML = '<div class="n">Get ready</div><div class="t">Listen for the first song&hellip;</div>';
-    } else if(st.showCurrent){
-      now.className = 'dv-now';
-      now.innerHTML = '<div class="n">Song #' + st.count + '</div><div class="t">' + escapeHtml(st.current.title) + '</div><div class="a">' + escapeHtml(st.current.artist || '') + '</div>';
-    } else {
-      now.className = 'dv-now';
-      now.innerHTML = '<div class="n">Song #' + st.count + '</div><div class="t">♪ Now playing…</div><div class="a">Check your card</div>';
-    }
+    renderNow(st);
     var dw = hostEl('dvWinners'), ws = st.winners || [], wl = st.winnerLimit || 0;
     if(ws.length){
       dw.style.display = 'block';
@@ -4245,7 +4323,7 @@ function rid(){var L='abcdefghijkmnpqrstuvwxyz23456789',s='';for(var i=0;i<8;i++
 function shortList(a,n){a=a.slice(0,n);return a;}
 var DEFWHEEL=['Bar tab credit','Free appetizer','Sticker pack','Pick the next song','Bonus bingo card','High five','Free drink','Spin again'];
 var cfg=lget('mg_cfg',{});
-(function(d){for(var k in d)if(cfg[k]===undefined)cfg[k]=d[k];})({db:'',room:rcode(),short:'',phones:true,wheel:DEFWHEEL.join('\n'),removeWin:false,deck:'cards',hlq:'Is the next one higher or lower?',hlitems:'',shellSpeed:'med',pick:12,names:'Team A|Team B',dice:2,gq:'',ga:'',gover:false,prize:'the prize',cwFrom:'',cwTo:'',cwNoRepeat:true,cwPicked:[],cwPre:false,cwHowOn:false,cwHow:'1,2,3,4,5,6,7,8',rc:false,rcKey:'',raceSecs:30,horses:'Thunder Pint\nHops Along\nLager Lightning\nStout Hearted\nBar Tab Bandit\nLast Call',chuggers:'Big Gulp\nFoam Mustache\nBottoms Up\nSlam Dunk\nThirsty Pete\nSip Happens'});
+(function(d){for(var k in d)if(cfg[k]===undefined)cfg[k]=d[k];})({db:'',room:rcode(),short:'',phones:true,wheel:DEFWHEEL.join('\n'),removeWin:false,deck:'cards',hlq:'Is the next one higher or lower?',hlitems:'',shellSpeed:'med',pick:12,names:'Team A|Team B',dice:2,gq:'',ga:'',gover:false,prize:'the prize',doors:3,streak:6,cwFrom:'',cwTo:'',cwNoRepeat:true,cwPicked:[],cwPre:false,cwHowOn:false,cwHow:'1,2,3,4,5,6,7,8',rc:false,rcKey:'',raceSecs:30,horses:'Thunder Pint\nHops Along\nLager Lightning\nStout Hearted\nBar Tab Bandit\nLast Call',chuggers:'Big Gulp\nFoam Mustache\nBottoms Up\nSlam Dunk\nThirsty Pete\nSip Happens'});
 function saveCfg(){lset('mg_cfg',cfg);}
 
 /* ---------- Firebase Realtime Database over REST ---------- */
@@ -4433,7 +4511,7 @@ var CSS=[
 '.mg-lbl{position:absolute;bottom:-3vmin;width:26vmin;text-align:center;font-family:"Anton",sans-serif;font-size:9vmin;color:var(--gold,#e8b94e)}',
 /* doors */
 '.mg-doors{display:flex;gap:5vmin;align-items:flex-end;justify-content:center;perspective:140vmin}',
-'.mg-door{width:25vmin;height:46vmin;position:relative;background:#120f1a;border:1vmin solid #5b4a2a;border-bottom:none;display:flex;align-items:center;justify-content:center;font-size:12vmin;overflow:hidden}',
+'.mg-door{width:var(--dw,25vmin);height:46vmin;position:relative;background:#120f1a;border:1vmin solid #5b4a2a;border-bottom:none;display:flex;align-items:center;justify-content:center;font-size:12vmin;overflow:hidden}',
 '.mg-door .leaf{position:absolute;inset:0;background:linear-gradient(90deg,#8a4b1f,#b8702f);transform-origin:left center;transition:transform .9s ease-in-out;display:flex;align-items:center;justify-content:center;font-family:"Anton",sans-serif;font-size:14vmin;color:#2a1405}',
 '.mg-door .leaf:after{content:"";position:absolute;right:3vmin;top:50%;width:2.4vmin;height:2.4vmin;border-radius:50%;background:var(--gold,#e8b94e)}',
 '.mg-door.open .leaf{transform:rotateY(-105deg)}',
@@ -4590,7 +4668,7 @@ TVG.hl={
   build:function(S,st){
     var q=S.q?'<div class="mg-s" style="margin:0 0 2vmin"><b>'+esc(S.q)+'</b></div>':'';
     if(S.phase==='ready'||S.phase==='pick'){
-      st.innerHTML=q+'<div class="mg-row">'+cardHtml(S.cur,'mg-pop')+'<div class="mg-t gold" style="font-size:16vmin">\u2195</div>'+cardHtml(null)+'</div>'+
+      st.innerHTML='<div class="mg-pill'+(S.need&&S.idx+1>=S.need?' g':'')+'">'+(S.need&&S.idx+1>=S.need?'FINAL ROUND \u00B7 ':'')+'Round '+(S.idx+1)+' of '+(S.need||'?')+' \u00B7 get '+(S.need||'?')+' in a row to win</div>'+q+'<div class="mg-row">'+cardHtml(S.cur,'mg-pop')+'<div class="mg-t gold" style="font-size:16vmin">\u2195</div>'+cardHtml(null)+'</div>'+
         '<div class="mg-t" style="font-size:9vmin;margin-top:2.4vmin">Higher <span style="color:var(--gold,#e8b94e)">or</span> Lower?</div>'+
         (S.phase==='pick'?'<div class="mg-count" id="mgCd" style="font-size:12vmin"></div><div class="mg-pill" id="mgGot"></div>':(S.ph?'<div class="mg-pill" id="mgAl"></div>':''));
     }else if(S.phase==='reveal'){
@@ -4615,8 +4693,9 @@ TVG.shell={
     h+='<div class="mg-brain" id="mgBr" style="display:none">\uD83E\uDDE0</div>';
     if(S.phase==='pick')for(var j=0;j<3;j++)h+='<div class="mg-lbl" style="left:'+cupLeft(j)+'">'+(j+1)+'</div>';
     h+='</div>';
-    var title={ready:'Follow the brain!',shuffle:'Watch closely\u2026',pick:'Where is the brain?',reveal:''}[S.phase];
-    var sub={ready:'Keep your eyes on it. Don\u2019t blink.',shuffle:'',pick:'',reveal:''}[S.phase];
+    var title={ready:'Follow the brain!',shuffle:S.last?'FINAL ROUND! Watch closely\u2026':'Watch closely\u2026',pick:'Where is the brain?',reveal:''}[S.phase];
+    if(S.need&&S.phase!=='reveal')title+='<div class="mg-pill'+(S.last?' g':'')+'" style="font-size:3vmin;margin-top:1vmin">Round '+Math.max(1,S.round+(S.phase==='ready'?1:0))+' of '+S.need+'</div>';
+    var sub={ready:'Get '+(S.need||6)+' in a row to win. Keep your eyes on it!',shuffle:'',pick:'',reveal:''}[S.phase];
     st.innerHTML='<div class="mg-t gold" style="font-size:9vmin;margin-bottom:3vmin">'+title+'</div>'+h+(sub?'<div class="mg-s">'+sub+'</div>':'')+
       (S.phase==='pick'?(S.collect?'<div class="mg-count" id="mgCd" style="font-size:10vmin"></div><div class="mg-pill" id="mgGot"></div>':'<div class="mg-s"><b>Make your pick!</b></div>'):'')+
       (S.phase==='reveal'?'<div class="mg-t gold" id="mgRs" style="font-size:9vmin;margin-top:1vmin"></div><div id="mgRs2"></div>':'');
@@ -4655,10 +4734,10 @@ TVG.shell={
 
 /* doors */
 function doorsHtml(S,upto){
-  var h='<div class="mg-doors">';
-  for(var i=0;i<3;i++){
+  var N=S.nd||3,h='<div class="mg-doors" style="--dw:'+(N>=6?17:N===5?20:N===4?22:25)+'vmin;gap:'+(N>=5?3:5)+'vmin">';
+  for(var i=0;i<N;i++){
     var tag='';if(S.p1===i&&!S.ph)tag='<small>CHOSEN</small>';
-    h+='<div><div class="mg-door" id="mgD'+i+'"><span id="mgDc'+i+'">'+(S.dud===i?'\uD83D\uDD78\uFE0F':'')+'</span><div class="leaf">'+(i+1)+'</div>'+tag+'</div><div class="mg-dl" id="mgDl'+i+'"></div></div>';
+    h+='<div><div class="mg-door" id="mgD'+i+'"><span id="mgDc'+i+'">'+((S.duds||[S.dud]).indexOf(i)>=0?'\uD83D\uDD78\uFE0F':'')+'</span><div class="leaf">'+(i+1)+'</div>'+tag+'</div><div class="mg-dl" id="mgDl'+i+'"></div></div>';
   }
   return h+'</div>';
 }
@@ -4669,18 +4748,19 @@ TVG.door={
     st.innerHTML='<div class="mg-t gold" style="font-size:9vmin;margin-bottom:3vmin" id="mgDt">'+ttl+'</div>'+doorsHtml(S)+(sub?'<div class="mg-s">'+sub+'</div>':'')+
       ((p==='pick1'||p==='pick2')&&S.collect?'<div class="mg-count" id="mgCd" style="font-size:10vmin"></div><div class="mg-pill" id="mgGot"></div>':'')+'<div id="mgDx"></div>';
     if(p==='reveal1'||p==='pick2'||p==='reveal2'){
-      var d=S.dud;
-      if(p==='reveal1'){tvT(function(){$('mgD'+d).classList.add('open');snd('creak');},500);tvT(function(){setTxt('mgDt','Door '+(d+1)+' is EMPTY!');},1100);}
-      else{$('mgD'+d).classList.add('open');}
+      var ds=S.duds||[S.dud];
+      if(p==='reveal1'){ds.forEach(function(d,k){tvT(function(){$('mgD'+d).classList.add('open');snd('creak');},500+k*600);});
+        tvT(function(){setTxt('mgDt',ds.length>1?'Doors '+ds.map(function(d){return d+1;}).join(', ')+' are EMPTY!':'Door '+(ds[0]+1)+' is EMPTY!');},1100+(ds.length-1)*600);}
+      else{ds.forEach(function(d){$('mgD'+d).classList.add('open');});}
     }
-    if(p==='pick2'){for(var i=0;i<3;i++)if(i!==S.dud&&S.p1===i&&!S.ph)setTxt('mgDl'+i,'STAY');else if(i!==S.dud&&S.p1!==undefined&&S.p1>=0&&!S.ph)setTxt('mgDl'+i,'SWITCH');}
+    if(p==='pick2'){var dz=S.duds||[S.dud];for(var i=0;i<(S.nd||3);i++){var op=dz.indexOf(i)>=0;if(!op&&S.p1===i&&!S.ph)setTxt('mgDl'+i,'STAY');else if(!op&&S.p1!==undefined&&S.p1>=0&&!S.ph)setTxt('mgDl'+i,'SWITCH');}}
     if(p==='reveal2'){
-      for(var j=0;j<3;j++)setTxt('mgDc'+j,j===S.prize?'\uD83C\uDFC6':'\uD83D\uDD78\uFE0F');
+      var NN=S.nd||3;for(var j=0;j<NN;j++)setTxt('mgDc'+j,j===S.prize?'\uD83C\uDFC6':'\uD83D\uDD78\uFE0F');
       var h='';
-      tvT(function(){[0,1,2].forEach(function(j,k){tvT(function(){$('mgD'+j).classList.add('open');if(j===S.prize){$('mgD'+j).classList.add('win');snd('win');confetti(120);}else snd('creak');},k*500);});},400);
+      tvT(function(){for(var a=0,L=[];a<NN;a++)L.push(a);L.forEach(function(j,k){tvT(function(){$('mgD'+j).classList.add('open');if(j===S.prize){$('mgD'+j).classList.add('win');snd('win');confetti(120);}else snd('creak');},k*500);});},400);
       if(S.ph){h='<div class="mg-pill g">'+S.won+' of '+S.total+' found the prize</div> <div class="mg-pill">Stayed: '+S.stayW+'/'+S.stayN+' won</div> <div class="mg-pill">Switched: '+S.swW+'/'+S.swN+' won</div>';}
       else if(S.f!==undefined&&S.f!==null){h='<div class="mg-pill g">'+(S.f===S.prize?'\uD83C\uDF89 The contestant won!':'So close! Not this time.')+'</div> <div class="mg-pill">They '+(S.f===S.p1?'stayed':'switched')+'</div>';}
-      h+='<div class="mg-s" style="font-size:2.8vmin;margin-top:1.4vmin">Fun fact: switching wins <b>2 out of 3</b> times!</div>';
+      h+='<div class="mg-s" style="font-size:2.8vmin;margin-top:1.4vmin">Fun fact: switching wins <b>'+(NN-1)+' out of '+NN+'</b> times!</div>';
       $('mgDx').innerHTML=h;
     }
   },
@@ -4911,7 +4991,7 @@ function hlDeck(){
   return shuf(items);
 }
 function startHl(){
-  var it=hlDeck();if(!it)return;newG('hl');G.sec.items=it;G.idx=0;G.cur=it[0];G.nItems=it.length;G.stand='';
+  var it=hlDeck();if(!it)return;newG('hl');G.sec.items=it;G.idx=0;G.cur=it[0];G.nItems=it.length;G.stand='';G.need=Math.max(1,Math.min(Math.max(3,parseInt(cfg.streak,10)||6),it.length-1));G.rd=0;
   G.q=cfg.deck==='custom'?cfg.hlq:'Is the next card higher or lower? (Ace is high)';initAlive();pub();
 }
 function hlGo(){
@@ -4919,7 +4999,7 @@ function hlGo(){
   if(usePh()){G.phase='pick';beginCollect(cfg.pick,hlReveal);pub();}else hlReveal();
 }
 function hlReveal(){
-  var nx=G.sec.items[G.idx+1];G.nxt=nx;G.cmp=nx.v>G.cur.v?1:nx.v<G.cur.v?-1:0;G.phase='reveal';
+  var nx=G.sec.items[G.idx+1];G.nxt=nx;G.rd=G.idx+1;G.cmp=nx.v>G.cur.v?1:nx.v<G.cur.v?-1:0;G.phase='reveal';
   if(usePh()){
     if(G.cmp===0){G.res='';G.lost=[];}
     else applySurvival(function(r){return (r==='H'&&G.cmp>0)||(r==='L'&&G.cmp<0);});
@@ -4927,6 +5007,7 @@ function hlReveal(){
   pub();renderCtl();
 }
 function hlNext(){
+  if(G.rd>=G.need){G.winNote=G.need+' in a row!';crown();return;}
   HClear();G.idx++;G.cur=G.nxt;delete G.nxt;G.id=G.gid+':'+G.idx;G.res='';G.lost=[];
   if(G.idx+1>=G.sec.items.length){G.winNote='The deck ran out!';crown();return;}
   G.phase='ready';pub();renderCtl();
@@ -4935,7 +5016,9 @@ function hlNext(){
 /* follow the brain */
 function shellGo(){
   HClear();G.round++;G.id=G.gid+':'+G.round;delete G.fin;G.tal=null;G.res='';G.lost=[];
+  if(!G.need)G.need=Math.max(3,parseInt(cfg.streak,10)||6);G.last=G.round>=G.need;
   var n=Math.min(24,5+2*(G.round-1)),sd=Math.max(130,Math.round(SPEED[cfg.shellSpeed||'med']*Math.pow(.93,G.round-1)));
+  if(G.last){n=26;sd=70;}
   var start=rint(3),ball=start,sw=[];
   for(var i=0;i<n;i++){var a=rint(3),b=(a+1+rint(2))%3;sw.push([a,b]);if(ball===a)ball=b;else if(ball===b)ball=a;}
   G.tv={start:start,swaps:sw,final:ball};G.sd=sd;G.phase='shuffle';G.collect=false;pub();renderCtl();
@@ -4957,7 +5040,7 @@ function shellReveal(){
 }
 
 /* pick a door */
-function startDoor(){newG('door');G.sec.prize=rint(3);G.prizeTxt=cfg.prize;G.total0=0;G.p1=undefined;pub();}
+function startDoor(){newG('door');G.nd=Math.min(6,Math.max(3,parseInt(cfg.doors,10)||3));G.sec.prize=rint(G.nd);G.prizeTxt=cfg.prize;G.total0=0;G.p1=undefined;pub();}
 function doorPick1(){
   HClear();G.phase='pick1';G.total0=online().length;
   if(usePh())beginCollect(cfg.pick,doorReveal1);
@@ -4965,8 +5048,9 @@ function doorPick1(){
 }
 function doorReveal1(){
   if(G.collect){endCollect();return;}
-  var pr=G.sec.prize,c=[0,1,2].filter(function(d){return d!==pr&&(usePh()||G.p1===undefined||d!==G.p1);});
-  G.dud=c[rint(c.length)];G.phase='reveal1';G.sec.p1map={};
+  var pr=G.sec.prize,N=G.nd||3,all=[],i;for(i=0;i<N;i++)all.push(i);
+  var oth=all.filter(function(d){return d!==pr;}),keep=(!usePh()&&G.p1!==undefined&&G.p1!==pr)?G.p1:oth[rint(oth.length)];
+  G.duds=all.filter(function(d){return d!==pr&&d!==keep;});G.dud=G.duds[0];G.phase='reveal1';G.sec.p1map={};
   if(usePh())for(var k in RESP){var r=RESP[k];if(r&&r.g===G.rid)G.sec.p1map[k]=r.r;}
   pub();renderCtl();
 }
@@ -5229,12 +5313,12 @@ HOSTCSS='\n'+[
 var GAMES=[
  ['rps','\u270A','Rock Paper Scissors'],['hl','\u2195\uFE0F','Higher or Lower'],['shell','\uD83E\uDDE0','Follow the Brain'],['door','\uD83D\uDEAA','Pick a Door'],
  ['guess','\uD83C\uDFAF','Closest Guess'],['horse','\uD83D\uDC0E','Pick a Horse'],['chug','\uD83C\uDF7A','Pick a Chugger'],['wheel','\uD83C\uDFA1','Prize Wheel'],['cardwheel','\uD83C\uDF9F\uFE0F','Card Number Wheel'],['dice','\uD83C\uDFB2','Dice Showdown']];
-var STARTERS={rps:startRps,hl:startHl,shell:function(){newG('shell');G.round=0;initAlive();pub();},door:startDoor,guess:startGuess,horse:function(){startRace('horse');},chug:function(){startRace('chug');},wheel:startWheel,cardwheel:startCw,dice:startDice};
+var STARTERS={rps:startRps,hl:startHl,shell:function(){newG('shell');G.round=0;G.need=Math.max(3,parseInt(cfg.streak,10)||6);initAlive();pub();},door:startDoor,guess:startGuess,horse:function(){startRace('horse');},chug:function(){startRace('chug');},wheel:startWheel,cardwheel:startCw,dice:startDice};
 var BLURB={
  rps:'Everyone throws against the computer. Win or tie to stay in. Last ones standing win.',
  hl:'A card is shown. Is the next one higher or lower? Wrong guess is out. A tie keeps everyone in.',
  shell:'A brain hides under one of three cups, the cups shuffle, and players pick. Gets faster every round.',
- door:'Three doors, one prize. Pick, see an empty door open, then stay or switch.',
+ door:'3 to 6 doors, one prize. Pick, watch empty doors open until two are left, then stay or switch.',
  guess:'Ask a number question. Closest guess wins. Teams can guess on phones or you can type their guesses in.',
  horse:'Players back a horse, the horses race across the TV, and everyone who backed the winner stays in.',
  chug:'Players back a chugger, the glasses drain on the TV, and the first empty glass wins.',
@@ -5364,7 +5448,7 @@ function survivorBar(c){
     var i=txtEl(G.stand,function(v){G.stand=v;pub();},'e.g. 18','number');i.style.width='90px';r.appendChild(i);
   }
 }
-function crownBtn(r){r.appendChild(bt('\uD83C\uDFC6 '+(usePh()?'Crown the winner(s)':'Show the winner screen'),crown));}
+function crownBtn(r,go){r.appendChild(bt('\uD83C\uDFC6 '+(usePh()?'Crown the winner(s)':'Show the winner screen'),crown,go?'go':''));}
 function lockBtn(r,label){r.appendChild(bt(label||'\u23F1 Lock answers now',function(){endCollect();}));}
 
 function renderCtl(){
@@ -5396,6 +5480,8 @@ function setupCtl(c,g){
     fld(c,(t==='chug'?'Chuggers':'Horses')+', one per line (2 to 8)',taEl(cfg[key],function(v){cfg[key]=v;saveCfg();}));
   }
   if(t==='shell')fld(c,'Shuffle speed (it also speeds up each round)',selEl([['slow','Slow'],['med','Medium'],['fast','Fast'],['insane','Insane']],cfg.shellSpeed,function(v){cfg.shellSpeed=v;saveCfg();}));
+  if(t==='hl'||t==='shell')fld(c,'Correct in a row needed to win',selEl([[3,'3'],[4,'4'],[5,'5'],[6,'6 (final shuffle is super fast)'],[7,'7'],[8,'8'],[10,'10']],cfg.streak,function(v){cfg.streak=+v;saveCfg();}));
+  if(t==='door')fld(c,'How many doors',selEl([[3,'3 doors'],[4,'4 doors'],[5,'5 doors'],[6,'6 doors']],cfg.doors,function(v){cfg.doors=+v;saveCfg();}));
   if(t==='door')fld(c,'What\u2019s behind the winning door',txtEl(cfg.prize,function(v){cfg.prize=v;saveCfg();},'Free appetizer'));
   if(t==='guess'){
     fld(c,'Question',txtEl(cfg.gq,function(v){cfg.gq=v;saveCfg();},'How many jellybeans are in the jar?'));
@@ -5441,10 +5527,10 @@ function runCtl(c,g){
     else c.appendChild(note('Counting down\u2026'));
     survivorBar(c);
   }else if(t==='hl'){
-    c.appendChild(note('Card '+(G.idx+1)+' of '+G.nItems+'. '+(usePh()?'':'Teams call higher or lower, then flip.')));
+    c.appendChild(note('Round '+Math.min(G.need,G.idx+1)+' of '+G.need+' (get '+G.need+' in a row to win). '+(usePh()?'':'Teams call higher or lower, then flip.')));
     if(ph==='ready')r.appendChild(bt(usePh()?'\u25B6 Open the round':'\u25B6 Flip the next card',hlGo,'go'));
     else if(ph==='pick')lockBtn(r);
-    else if(ph==='reveal'){r.appendChild(bt('\u25B6 Next card',hlNext,'go'));crownBtn(r);}
+    else if(ph==='reveal'){if(G.rd>=G.need)crownBtn(r,1);else{r.appendChild(bt('\u25B6 Next card',hlNext,'go'));crownBtn(r);}}
     survivorBar(c);
   }else if(t==='horse'||t==='chug'){
     if(ph==='ready'||ph==='reveal'){
@@ -5455,7 +5541,11 @@ function runCtl(c,g){
     else c.appendChild(note('Racing\u2026 ('+G.dur+' seconds)'));
     if(ph==='ready'||ph==='reveal'||ph==='pick')survivorBar(c);
   }else if(t==='shell'){
-    if(ph==='ready'||ph==='reveal'){r.appendChild(bt('\u25B6 '+(ph==='ready'?'Shuffle!':'Next round (faster)'),shellGo,'go'));if(ph==='reveal')crownBtn(r);}
+    var need=G.need||Math.max(3,parseInt(cfg.streak,10)||6);
+    if(ph==='ready'||ph==='reveal'){
+      if(ph==='reveal'&&G.round>=need)crownBtn(r,1);
+      else{r.appendChild(bt('\u25B6 '+(ph==='ready'?'Shuffle!':(G.round+1>=need?'FINAL round (super fast!)':'Next round (faster)')),shellGo,'go'));if(ph==='reveal')crownBtn(r);}
+    }
     else if(ph==='shuffle')c.appendChild(note('Shuffling\u2026'));
     else if(ph==='pick')r.appendChild(bt(usePh()?'\u23F1 Lock picks and reveal':'\u25B6 Reveal the brain',function(){shellReveal();},'go'));
     survivorBar(c);
@@ -5492,14 +5582,14 @@ function doorCtl(c,r){
   else if(ph==='pick1'){
     if(rooms){
       c.appendChild(note('Click the door your volunteer picks:'));var rr=rowOf(c);
-      [0,1,2].forEach(function(i){rr.appendChild(bt('Door '+(i+1),function(){doorRoom('p1',i);},G.p1===i?'sel':''));});
+      for(var q=0,DL=[];q<(G.nd||3);q++)DL.push(q);DL.forEach(function(i){rr.appendChild(bt('Door '+(i+1),function(){doorRoom('p1',i);},G.p1===i?'sel':''));});
       var b=bt('\u25B6 Open an empty door',doorReveal1,'go');b.disabled=G.p1===undefined;r.appendChild(b);
     }else{lockBtn(r,'\u23F1 Lock picks and open an empty door');c.appendChild(note('Locked in: <b id="mgGotN">'+G.got+'</b> of '+G.total0));}
   }else if(ph==='reveal1')r.appendChild(bt('\u25B6 Stay or switch?',doorPick2,'go'));
   else if(ph==='pick2'){
     if(rooms){
-      var other=[0,1,2].filter(function(d){return d!==G.dud&&d!==G.p1;})[0];
-      c.appendChild(note('Door '+(G.dud+1)+' is empty. What does your volunteer do?'));var r2=rowOf(c);
+      var dz=G.duds||[G.dud],other=[];for(var q2=0;q2<(G.nd||3);q2++)if(dz.indexOf(q2)<0&&q2!==G.p1)other.push(q2);other=other[0];
+      c.appendChild(note((dz.length>1?'Doors '+dz.map(function(d){return d+1;}).join(', ')+' are empty.':'Door '+(dz[0]+1)+' is empty.')+' What does your volunteer do?'));var r2=rowOf(c);
       r2.appendChild(bt('Stay on door '+(G.p1+1),function(){doorRoom('f',G.p1);},G.f===G.p1?'sel':''));
       r2.appendChild(bt('Switch to door '+(other+1),function(){doorRoom('f',other);},G.f===other?'sel':''));
       var b2=bt('\u25B6 Reveal the prize',doorReveal2,'go');b2.disabled=G.f===undefined;r.appendChild(b2);
@@ -5922,11 +6012,12 @@ function playInit(){
     if(t==='door'){
       var p1=P.p1[S.gid];
       if(ph==='ready')return msg('\uD83D\uDEAA','Pick a door!','One hides the prize.');
-      if(ph==='pick1')return cdBox(S)+'<div class="mgp-t">Pick a door</div><div class="mgp-grid" style="grid-template-columns:repeat(3,1fr)">'+btn('p',0,'\uD83D\uDEAA','Door 1',my===0)+btn('p',1,'\uD83D\uDEAA','Door 2',my===1)+btn('p',2,'\uD83D\uDEAA','Door 3',my===2)+'</div><div class="mgp-s">'+(my===undefined?'Tap one!':'Locked in. You can change it until time\u2019s up.')+'</div>';
-      if(ph==='reveal1')return msg('\uD83D\uDD78\uFE0F','Door '+(S.dud+1)+' is empty!','Stay or switch? Get ready to choose.');
+      if(ph==='pick1'){var nd=S.nd||3,gh='';for(var q=0;q<nd;q++)gh+=btn('p',q,'\uD83D\uDEAA','Door '+(q+1),my===q);return cdBox(S)+'<div class="mgp-t">Pick a door</div><div class="mgp-grid" style="grid-template-columns:repeat('+(nd===4?2:3)+',1fr)">'+gh+'</div><div class="mgp-s">'+(my===undefined?'Tap one!':'Locked in. You can change it until time\u2019s up.')+'</div>';}
+      if(0)return '<div class="mgp-grid">'+'</div><div class="mgp-s">'+(my===undefined?'Tap one!':'Locked in. You can change it until time\u2019s up.')+'</div>';
+      if(ph==='reveal1')return msg('\uD83D\uDD78\uFE0F',((S.duds||[S.dud]).length>1?'Doors '+(S.duds).map(function(d){return d+1;}).join(', ')+' are empty!':'Door '+(S.dud+1)+' is empty!'),'Stay or switch? Get ready to choose.');
       if(ph==='pick2'){
         var h=cdBox(S)+'<div class="mgp-t">Stay or switch?</div><div class="mgp-grid" style="grid-template-columns:1fr 1fr">';
-        [0,1,2].forEach(function(d){if(d===S.dud)return;var tag=p1===undefined?'':(p1===d?'STAY':'SWITCH');h+=btn('p',d,'\uD83D\uDEAA','Door '+(d+1),my===d,tag);});
+        for(var d=0;d<(S.nd||3);d++){if((S.duds||[S.dud]).indexOf(d)>=0)continue;var tag=p1===undefined?'':(p1===d?'STAY':'SWITCH');h+=btn('p',d,'\uD83D\uDEAA','Door '+(d+1),my===d,tag);}
         return h+'</div><div class="mgp-s">'+(my===undefined?'Tap your final door!':'Locked in. You can change it until time\u2019s up.')+'</div>';
       }
       if(ph==='reveal2'){
