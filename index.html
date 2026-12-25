@@ -970,7 +970,7 @@
       <div class="dv-now" id="dvNow"></div>
       <div class="dv-timer" id="dvTimer" style="display:none;"></div>
       <div class="dv-winners" id="dvWinners" style="display:none;"></div>
-      <div class="dv-label" style="margin-top:22px;">Already played</div>
+      <div class="dv-label" style="margin-top:22px;">Last song played</div>
       <ul class="dv-list" id="dvList"></ul>
     </div>
   </div>
@@ -3747,7 +3747,7 @@
       dw.style.display = 'block';
       dw.innerHTML = '<div class="h">Winners</div>' + ws.map(function(x){ return '<div class="w"><b>' + ordinal(x.place) + '</b>Card #' + x.card + '</div>'; }).join('') + (wl && ws.length >= wl ? '<div class="done">Round complete!</div>' : '');
     } else { dw.style.display = 'none'; dw.innerHTML = ''; }
-    hostEl('dvList').innerHTML = (st.previous || []).map(function(t){
+    hostEl('dvList').innerHTML = (st.previous || []).slice(0, 1).map(function(t){
       return '<li><strong>' + escapeHtml(t.title) + '</strong>' + (t.artist ? ' <span class="a">— ' + escapeHtml(t.artist) + '</span>' : '') + '</li>';
     }).join('') || '<li><span class="a">Nothing yet</span></li>';
   }
