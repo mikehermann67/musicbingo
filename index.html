@@ -482,6 +482,43 @@
   @media (max-width: 500px){
     .cards-grid{ grid-template-columns: 1fr; }
   }
+
+  /* ---- one-screen host layout + settings drawer ---- */
+  .host-drawer-scrim{ position:absolute; inset:0; background:rgba(0,0,0,0.5); opacity:0; visibility:hidden; transition:opacity .2s, visibility 0s .2s; z-index:4; }
+  .host-drawer-scrim.open{ opacity:1; visibility:visible; transition:opacity .2s; }
+  .host-drawer{ position:absolute; top:0; right:0; bottom:0; width:min(480px,100vw); background:var(--bg); border-left:1px solid var(--line-dark); z-index:5; display:flex; flex-direction:column; transform:translateX(105%); visibility:hidden; transition:transform .22s ease, visibility 0s .22s; box-shadow:-12px 0 40px rgba(0,0,0,0.5); }
+  .host-drawer.open{ transform:none; visibility:visible; transition:transform .22s ease; }
+  .hd-head{ display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line-dark); }
+  .hd-head h3{ margin:0; font-size:22px; color:var(--gold); flex:1; }
+  .hd-body{ flex:1; overflow:auto; padding:14px; display:flex; flex-direction:column; gap:14px; -webkit-overflow-scrolling:touch; }
+  #playbackControls{ margin-top:0 !important; }
+  @media (min-width:801px) and (min-height:621px){
+    .host-top{ padding:8px 18px; }
+    .host-top h2{ font-size:22px; }
+    .host-body{ overflow:hidden; padding:12px 18px; gap:14px; align-items:stretch; grid-template-rows:minmax(0,1fr); }
+    .host-col{ gap:9px; min-height:0; }
+    .host-col:first-child{ overflow:auto; }
+    .host-col:first-child > *{ flex:0 0 auto; }
+    .host-col:first-child > .now-card{ flex:1 1 0; min-height:104px; padding:14px 22px; }
+    .now-title{ font-size:clamp(26px,6.4vh,56px); margin-top:4px; }
+    .now-artist{ font-size:clamp(16px,3vh,26px); margin-top:4px; }
+    .host-box{ padding:9px 14px; }
+    .host-btn{ padding:8px 12px; }
+    .host-btn.big{ font-size:19px; padding:12px 24px; }
+    .timer-clock{ font-size:44px; min-width:100px; }
+    .held-banner, .seek-row{ margin:0; }
+    .up-next{ padding:8px 14px; }
+    .up-next ol{ margin:3px 0 0; font-size:14px; }
+    .up-next li{ padding:1px 0; }
+    .host-col:last-child > .host-box:first-child{ flex:0 0 auto; }
+    .host-col:last-child > .host-box:nth-child(2){ flex:0 1 auto; min-height:0; display:flex; flex-direction:column; max-height:30%; }
+    .host-col:last-child > .host-box:nth-child(2) .winners-list{ overflow:auto; }
+    .host-col:last-child > .host-box:last-child{ flex:1 1 0; min-height:90px; display:flex; flex-direction:column; }
+    .called-list{ flex:1; min-height:0; max-height:none; margin-top:6px; }
+  }
+  @media (max-width:800px), (max-height:620px){
+    .host-drawer{ width:100vw; }
+  }
 </style>
 </head>
 <body>
@@ -736,6 +773,8 @@
     <h2>Host game</h2>
     <span class="host-progress" id="hostProgress"></span>
     <div class="host-top-actions">
+      <button class="host-btn" id="hdOpen" type="button">&#9881; Settings</button>
+      <button class="host-btn" id="hdProj" type="button">&#128250; Projector</button>
       <button class="host-btn" id="mgOpenHost" data-mg-open type="button">&#127922; Mini games</button>
       <button class="host-btn" id="hostNextRoundBtn" type="button">Start next round</button>
       <button class="host-btn" id="hostNewGameBtn" type="button">New game</button>
@@ -764,6 +803,12 @@
           <input type="range" id="seekSlider" min="0" max="1000" value="0" step="1" disabled aria-label="Song position">
           <span id="seekDur" class="seek-time">0:00</span>
           <button class="host-btn seek-nudge" id="seekFwdBtn" type="button" title="Forward 10 seconds">+10s</button>
+        </div>
+      <div id="playbackControls" style="display:none; gap:8px; align-items:center; flex-wrap:wrap; margin-top:0;">
+          <button class="host-btn" id="hostPlayPauseBtn" type="button">&#9654; Play</button>
+          <button class="host-btn" id="hostReplayBtn" type="button">&#8635; Replay</button>
+          <button class="host-btn" id="hostNewSpotBtn" type="button" title="Replay from a different random point">&#127922; New spot</button>
+          <span id="clipCountdown" class="host-small"></span>
         </div>
       <div class="host-controls" style="align-items:center; gap:8px;">
         <span class="host-small">Extend song:</span>
@@ -799,6 +844,33 @@
       <div class="host-hint">Keyboard: Space or &rarr; = next song &middot; P = play/pause &middot; T = timer &middot; Esc = close</div>
       <div id="hostMsg"></div>
 
+    </div>
+
+    <div class="host-col">
+      <div class="host-box">
+        <h3>Check a card</h3>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <input type="number" min="1" id="verifyInput" class="host-select" placeholder="Card #" style="flex:1;">
+          <button class="host-btn" id="verifyBtn" type="button">Check</button>
+        </div>
+        <div id="verifyResult"></div>
+      </div>
+      <div class="host-box">
+        <h3 id="winnersHead">Winners</h3>
+        <ol class="winners-list" id="winnersList"></ol>
+        <div id="winnersDone" class="winners-done" style="display:none;"></div>
+        <button class="host-btn" id="winnersClearBtn" type="button" style="margin-top:8px; display:none;">Clear winners</button>
+      </div>
+      <div class="host-box">
+        <h3>Called songs <span id="calledCount"></span></h3>
+        <ul class="called-list" id="calledList"></ul>
+      </div>
+    </div>
+  </div>
+<div class="host-drawer-scrim" id="hdScrim"></div>
+<aside class="host-drawer" id="hostDrawer" aria-label="Round and playback settings">
+<div class="hd-head"><h3>Settings</h3><button class="host-btn" id="hdClose" type="button">Close</button></div>
+<div class="hd-body">
       <div class="host-box">
         <h3>Round</h3>
         <div id="hostRoundsWrap" style="display:none; margin-top:10px;">
@@ -944,41 +1016,31 @@
           </select>
           <label class="host-check" style="margin-top:12px;"><input type="checkbox" id="hostAutoAdvanceToggle"> Automatically start the next song when a clip ends (needs a clip length)</label>
         </div>
-        <div id="playbackControls" style="display:none; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px;">
-          <button class="host-btn" id="hostPlayPauseBtn" type="button">&#9654; Play</button>
-          <button class="host-btn" id="hostReplayBtn" type="button">&#8635; Replay</button>
-          <button class="host-btn" id="hostNewSpotBtn" type="button" title="Replay from a different random point">&#127922; New spot</button>
-          <span id="clipCountdown" class="host-small"></span>
-        </div>
+        
       </div>
       <div class="host-box" id="hostOnlyCardsRow" style="display:none;">
         <label class="host-check"><input type="checkbox" id="hostOnlyCardsToggle"> Only call songs that appear on the generated cards</label>
       </div>
-    </div>
-
-    <div class="host-col">
-      <div class="host-box">
-        <h3>Check a card</h3>
-        <div style="display:flex; gap:8px; margin-top:8px;">
-          <input type="number" min="1" id="verifyInput" class="host-select" placeholder="Card #" style="flex:1;">
-          <button class="host-btn" id="verifyBtn" type="button">Check</button>
-        </div>
-        <div id="verifyResult"></div>
-      </div>
-      <div class="host-box">
-        <h3 id="winnersHead">Winners</h3>
-        <ol class="winners-list" id="winnersList"></ol>
-        <div id="winnersDone" class="winners-done" style="display:none;"></div>
-        <button class="host-btn" id="winnersClearBtn" type="button" style="margin-top:8px; display:none;">Clear winners</button>
-      </div>
-      <div class="host-box">
-        <h3>Called songs <span id="calledCount"></span></h3>
-        <ul class="called-list" id="calledList"></ul>
-      </div>
-    </div>
-  </div>
+</div>
+</aside>
 </div>
 
+
+<script>
+(function(){
+  var d=document.getElementById('hostDrawer'), sc=document.getElementById('hdScrim');
+  function open(v){ d.classList.toggle('open',v); sc.classList.toggle('open',v); }
+  document.getElementById('hdOpen').addEventListener('click',function(){ open(true); });
+  document.getElementById('hdClose').addEventListener('click',function(){ open(false); });
+  sc.addEventListener('click',function(){ open(false); });
+  document.getElementById('hdProj').addEventListener('click',function(){ var b=document.getElementById('hostOpenDisplayBtn'); if(b) b.click(); });
+  window.addEventListener('keydown',function(e){
+    if(e.key==='Escape' && d.classList.contains('open')){ e.stopImmediatePropagation(); e.preventDefault(); open(false); }
+  },true);
+  var ov=document.getElementById('hostOverlay');
+  new MutationObserver(function(){ if(!ov.classList.contains('open')) open(false); }).observe(ov,{attributes:true,attributeFilter:['class']});
+})();
+</script>
 <!-- ================= PROJECTOR DISPLAY ================= -->
 <div class="display-view" id="displayView">
   <canvas id="dvAmbient" aria-hidden="true"></canvas>
@@ -5452,6 +5514,12 @@ HOSTCSS='\n'+[
 '.mgh-tile{background:#1e1b26;border:2px solid rgba(255,255,255,.12);border-radius:10px;padding:12px 8px;text-align:center;cursor:pointer;color:#ece6d6;font-family:inherit}',
 '.mgh-tile span{display:block;font-size:30px;line-height:1.2}.mgh-tile b{font-size:13px}',
 '.mgh-tile.sel{border-color:#e8b94e;background:#2c2615}.mgh-tile.live{box-shadow:0 0 0 3px rgba(74,222,128,.5)}',
+'#mgHost .mgh-body{flex-direction:column;flex-wrap:nowrap;gap:10px;padding:12px 18px;position:relative}',
+'#mgHost .mgh-main{min-width:0;width:100%}',
+'#mgHost .mgh-side{display:none}',
+'#mgHost.side-open .mgh-side{display:block;position:absolute;top:8px;left:18px;bottom:12px;width:340px;max-width:calc(100% - 36px);overflow:auto;z-index:6;box-shadow:0 14px 44px rgba(0,0,0,.65)}',
+'#mgHost .mgh-tiles{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-bottom:10px}',
+'#mgHost .mgh-tile{padding:6px 4px}#mgHost .mgh-tile span{font-size:22px}#mgHost .mgh-tile b{font-size:12px}',
 '.mgh-ctl{background:#1e1b26;border:1px solid rgba(255,255,255,.11);border-radius:10px;padding:16px}',
 '.mgh-ctl h3{margin:0 0 4px;font-family:"Anton",sans-serif;font-weight:400;font-size:26px;letter-spacing:.03em;color:#e8b94e}',
 '.mgh-note{font-size:13px;color:#b9b2a3;line-height:1.5;margin:4px 0}',
@@ -5491,11 +5559,11 @@ var PICKS=[[6,'6 seconds'],[8,'8 seconds'],[10,'10 seconds'],[12,'12 seconds'],[
 function buildHost(){
   if($('mgHost'))return;
   var d=mk('div');d.id='mgHost';
-  d.innerHTML='<div class="mgh-top"><b>\uD83C\uDFB2 Mini games</b><span id="mgHStat"></span><button class="mgb red" id="mgHEnd" type="button">\u23F9 End mini game (back to bingo)</button><button class="mgb" id="mgHClose" type="button">Close panel</button></div>'+
+  d.innerHTML='<div class="mgh-top"><b>\uD83C\uDFB2 Mini games</b><span id="mgHStat"></span><button class="mgb" id="mgHSet" type="button">\u2699 Phones &amp; remote setup</button><button class="mgb red" id="mgHEnd" type="button">\u23F9 End mini game (back to bingo)</button><button class="mgb" id="mgHClose" type="button">Close panel</button></div>'+
   '<div class="mgh-body"><div class="mgh-side" id="mgSide"></div><div class="mgh-main"><div class="mgh-tiles" id="mgTiles"></div><div class="mgh-ctl" id="mgCtl"></div></div></div>';
   document.body.appendChild(d);
   ['keydown','keyup','keypress'].forEach(function(ev){d.addEventListener(ev,function(e){e.stopPropagation();});});
-  $('mgHClose').onclick=closePanel;$('mgHEnd').onclick=endGame;
+  $('mgHClose').onclick=closePanel;$('mgHEnd').onclick=endGame;$('mgHSet').onclick=function(){d.classList.toggle('side-open');};
   buildSide();renderTiles();renderCtl();
 }
 function buildSide(){
@@ -5809,7 +5877,18 @@ var RCCSS='\n'+[
 '#mgRc .rc-bar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:#1e1b26;border-top:1px solid rgba(255,255,255,.14);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px;justify-content:center}',
 '#mgRc .rc-bar button{flex:1;max-width:260px;min-height:56px;border:0;background:transparent;font-size:13px;padding:6px 4px;border-radius:14px;color:#cfc8b8;display:flex;flex-direction:column;align-items:center;gap:2px}',
 '#mgRc .rc-bar button b{font-size:24px;line-height:1}',
-'#mgRc .rc-bar button.on{background:#2a2635;color:#e8b94e}'
+'#mgRc .rc-bar button.on{background:#2a2635;color:#e8b94e}',
+'#mgRc .rc-hd{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px}',
+'#mgRc h3{margin:12px 0 6px}',
+'#mgRc .rc-card{margin:8px 0;padding:10px 14px;display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center;border-radius:16px}',
+'#mgRc .rc-rn{font-size:22px;grid-column:1}#mgRc .rc-ps{grid-column:1;font-size:13.5px;margin-top:2px}',
+'#mgRc .rc-ck{grid-column:2;grid-row:1/span 2;margin:0;font-size:clamp(40px,11vw,60px)}',
+'#mgRc .rc-g{gap:8px;margin:6px 0}',
+'#mgRc button,#mgRc select,#mgRc input[type=text],#mgRc input[type=number]{min-height:50px;padding:8px;font-size:16px;border-radius:14px}',
+'#mgRc button.big{min-height:84px;font-size:28px}#mgRc button.tall{min-height:68px;font-size:20px}',
+'#mgRc .rc-t button{min-height:54px;font-size:15px;padding:8px 6px}',
+'#mgRc .rc-t.strip{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}',
+'#mgRc .rc-t.strip button{flex:0 0 auto;min-width:124px;min-height:46px;scroll-snap-align:start}'
 ].join('\n');
 function remoteUrl(){return pageBase()+'?rc=1&d='+encodeURIComponent(dbHost(cfg.db))+'&r='+encodeURIComponent(cfg.room)+'&k='+encodeURIComponent(cfg.rcKey);}
 function rcVis(e){return !!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';}
@@ -5968,7 +6047,7 @@ function remoteInit(){
     if(/NextRound|NextSaved|restartRound/i.test(id))return 'rounds';
     return 'call';
   }
-  function mainView(U,host){
+  function mainView(U,host,part){
     var g=U.main||[],i=0,st=mk('div','rc-card');
     var s0=[];while(i<g.length&&g[i].t==='s'){s0.push(g[i]);i++;}
     if(s0.length){
@@ -5985,7 +6064,11 @@ function remoteInit(){
       var b=mk('div','rc-g'+(k==='call'?' rc-g6':''));col.appendChild(b);boxes[k]=b;return b;
     }
     for(;i<g.length;i++){(function(it){
-      var k=grpOf(it.id),b=box(k);
+      var k=grpOf(it.id);
+      if(/^(hostModeBtn|joinBtn)$/.test(it.id))return;
+      if(part==='call'&&k!=='call')return;
+      if(part==='round'&&k==='call')return;
+      var b=box(k);
       if(it.t==='s'){var d=mk('div','rc-n',esc(it.x));d.style.gridColumn='1/-1';b.appendChild(d);}
       else if(it.t==='i'){var w=mk('div');w.style.gridColumn='1/-1';var ip=mk('input');ip.type='number';ip.placeholder=it.x||'Number';ip.value=it.v;ip.inputMode='numeric';ip.style.fontSize='28px';ip.style.textAlign='center';ip.onchange=function(){send({k:'main',id:it.id,v:ip.value});};w.appendChild(ip);b.appendChild(w);}
       else{
@@ -6002,6 +6085,8 @@ function remoteInit(){
     var c=boxes.call;if(c){var tl=c.querySelectorAll('button.tall');if(tl.length===1)tl[0].classList.add('solo');}
   }
   function allView(U,host){
+    var hm=(U.main||[]).filter(function(it){return /^(hostModeBtn|joinBtn)$/.test(it.id);});
+    if(hm.length){var s0=mk('div','rc-sec');host.appendChild(s0);s0.appendChild(mk('h3','','Start'));var g0=mk('div','rc-g');s0.appendChild(g0);hm.forEach(function(it){var bt=B(it.x,'go',function(){tap();send({k:'main',id:it.id});},it.d);bt.style.gridColumn='1/-1';g0.appendChild(bt);});}
     var all=U.all||[];if(!all.length){host.appendChild(mk('div','rc-n','No settings are available yet.'));return;}
     var box=null;
     all.forEach(function(it,i){
@@ -6024,14 +6109,14 @@ function remoteInit(){
     else{
       pg.appendChild(B('Close panel','',function(){tap();send({k:'panel',v:'close'});}));
       pg.appendChild(B('\u23F9 End mini game','red',function(){tap();send({k:'panel',v:'end'});}));
-      var tl=mk('div','rc-t');host.appendChild(tl);
+      var tl=mk('div','rc-t'+((U.tiles||[]).some(function(t){return t.s;})?' strip':''));host.appendChild(tl);
       (U.tiles||[]).forEach(function(t,i){tl.appendChild(B(t.x,(t.s?'sel ':'')+(t.l?'live':''),function(){tap();send({k:'tile',i:i});}));});
       var cg=mk('div','rc-g');host.appendChild(cg);
       (U.items||[]).forEach(function(it,i){
         if(it.t==='h'){var h=mk('div','rc-s',esc(it.x));h.style.gridColumn='1/-1';cg.appendChild(h);}
         else if(it.t==='n'){var n=mk('div','rc-n',esc(it.x));n.style.gridColumn='1/-1';cg.appendChild(n);}
         else if(it.t==='l'){var l=mk('div','rc-l',esc(it.x));l.style.gridColumn='1/-1';cg.appendChild(l);}
-        else if(it.t==='b'){var go=/^\u25B6|SPIN|Start|Open|Next|Shuffle|Lock|Reveal|Crown/i.test(it.x)&&!it.k;var bb=B(it.x,(it.k||'')+(go?' go':''),function(){tap();send({k:'ctl',i:i,g:it.g});},it.d);if(go){bb.style.gridColumn='1/-1';bb.style.minHeight='76px';bb.style.fontSize='22px';}cg.appendChild(bb);}
+        else if(it.t==='b'){var go=/^\u25B6|SPIN|Start|Open|Next|Shuffle|Lock|Reveal|Crown/i.test(it.x)&&!it.k;var bb=B(it.x,(it.k||'')+(go?' go':''),function(){tap();send({k:'ctl',i:i,g:it.g});},it.d);if(go){bb.style.gridColumn='1/-1';bb.style.minHeight='64px';bb.style.fontSize='20px';}cg.appendChild(bb);}
         else if(it.t==='c'){var lb=mk('label','rc-c');lb.style.gridColumn='1/-1';var cb=mk('input');cb.type='checkbox';cb.checked=it.on;cb.onchange=function(){tap();send({k:'ctl',i:i,g:it.g});};lb.appendChild(cb);lb.appendChild(document.createTextNode(it.x));cg.appendChild(lb);}
         else if(it.t==='s'){var w2=mk('div');w2.style.gridColumn='1/-1';var s=mk('select');it.o.forEach(function(o){var op=mk('option','',esc(o[1]));op.value=o[0];s.appendChild(op);});s.value=it.v;s.onchange=function(){send({k:'ctl',i:i,g:it.g,v:s.value});};w2.appendChild(s);cg.appendChild(w2);}
         else if(it.t==='i'){var w3=mk('div');w3.style.gridColumn='1/-1';var ip=mk('input');ip.type=it.ty;ip.value=it.v;ip.placeholder=it.x||'';ip.onchange=function(){send({k:'ctl',i:i,g:it.g,v:ip.value});};w3.appendChild(ip);cg.appendChild(w3);}
@@ -6046,9 +6131,10 @@ function remoteInit(){
     if(!U)return;
     if(!R.tab){try{R.tab=localStorage.getItem('mg_rctab')||'game';}catch(e){R.tab='game';}}
     var body=mk('div');root.appendChild(body);
-    if(R.tab==='mini')miniView(U,body);else if(R.tab==='all')allView(U,body);else mainView(U,body);
+    var wide=window.innerWidth>=860;if(R.tab==='round'&&wide)R.tab='game';
+    if(R.tab==='mini')miniView(U,body);else if(R.tab==='all')allView(U,body);else mainView(U,body,wide?'all':(R.tab==='round'?'round':'call'));
     var bar=mk('div','rc-bar');
-    [['game','\uD83C\uDFB5','Game'],['mini','\uD83C\uDFB2','Mini games'],['all','\u2699\uFE0F','Settings']].forEach(function(t){
+    (wide?[['game','\uD83C\uDFB5','Game'],['mini','\uD83C\uDFB2','Mini games'],['all','\u2699\uFE0F','Settings']]:[['game','\uD83C\uDFB5','Game'],['round','\u23F1\uFE0F','Round'],['mini','\uD83C\uDFB2','Mini games'],['all','\u2699\uFE0F','Settings']]).forEach(function(t){
       var b=mk('button',R.tab===t[0]?'on':'','<b>'+t[1]+'</b>'+t[2]);b.type='button';
       b.onclick=function(){tap();R.tab=t[0];try{localStorage.setItem('mg_rctab',t[0]);}catch(e){}render();window.scrollTo(0,0);};bar.appendChild(b);
     });
@@ -6069,6 +6155,7 @@ function remoteInit(){
     }).catch(function(){R.err++;if(R.err>=4){var s=root.querySelector('.rc-hd span');if(s){s.className='off';s.textContent='No connection';}}});
   }
   if(!R.db||!R.room||!R.k){root.innerHTML='<div class="rc-hd"><b>\uD83C\uDFAE Remote</b></div><div class="rc-n">This link is incomplete. Copy the remote link again from the Mini games panel.</div>';return;}
+  var wasWide=window.innerWidth>=860;window.addEventListener('resize',function(){var w=window.innerWidth>=860;if(w!==wasWide){wasWide=w;render();}});
   render();poll();setInterval(poll,700);
 }
 /* ---------- PHONE PLAYER ---------- */
