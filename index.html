@@ -5838,7 +5838,7 @@ function startPlinko(){newG('plinko');G.round=0;G.need=pgNeed();initAlive();pub(
 function startPong(){newG('pong');G.round=0;G.need=pgNeed();initAlive();pub();}
 function pgGo(){
   HClear();G.round++;G.id=G.gid+':'+G.round;delete G.fin;delete G.tv;G.tal=null;G.res='';G.lost=[];
-  if(G.type==='plinko'){var p=[],k,x=0;for(k=0;k<4;k++){var r=rint(2);p.push(r);x+=r;}G.sec.fin=x;G.sec.path=p;}
+  if(G.type==='plinko'){var p=[],k,x=2;for(k=0;k<8;k++){var r=rint(2),nx=x+(r?.5:-.5);if(nx<0||nx>4){r=1-r;nx=x+(r?.5:-.5);}p.push(r);x=nx;}G.sec.fin=Math.round(x);G.sec.path=p;}
   else{G.sec.hit=rint(2);G.sec.cup=rint(6);G.sec.miss=rint(2);}
   G.phase='pick';G.collect=false;
   if(usePh())beginCollect(cfg.pick,pgDrop);
@@ -5850,7 +5850,7 @@ function pgDrop(){
   if(G.type==='plinko'){G.tv={path:G.sec.path.slice()};G.fin=G.sec.fin;}
   else{G.tv={hit:G.sec.hit,cup:G.sec.cup,miss:G.sec.miss};G.fin=G.sec.hit;}
   G.phase='drop';G.collect=false;pub();renderCtl();
-  HTm(pgReveal,G.type==='plinko'?3400:3100);
+  HTm(pgReveal,G.type==='plinko'?6600:3100);
 }
 function pgReveal(){
   HClear();
@@ -5879,15 +5879,16 @@ BLURB.pong='A ball is thrown at a pyramid of cups. Players call sink it or miss.
 TITLES.plinko='Plinko';TITLES.pong='Beer Pong';
 
 /* TV: plinko */
+var PKW=19.2,PKY=6.5,PKD=6.3;
 function pkBoard(){
   var h='<div class="mg-pk" id="mgPk">',r,j,k;
-  for(r=0;r<4;r++)for(j=0;j<=r;j++){h+='<i class="mg-pkp" style="left:'+(40+16*(j-r/2)-1)+'vmin;top:'+(10+9*r-1)+'vmin"></i>';}
-  for(k=0;k<5;k++)h+='<div class="mg-pks" id="mgPs'+k+'" style="left:'+(16*k)+'vmin"><b>'+(k+1)+'</b></div>';
+  for(r=0;r<8;r++){var xs=r%2?[.5,1.5,2.5,3.5]:[0,1,2,3,4];for(j=0;j<xs.length;j++)h+='<i class="mg-pkp" style="left:'+((xs[j]+.5)*PKW-.8)+'vmin;top:'+(PKY+PKD*r-.8)+'vmin"></i>';}
+  for(k=0;k<5;k++)h+='<div class="mg-pks" id="mgPs'+k+'" style="left:'+(PKW*k)+'vmin"><b>'+(k+1)+'</b></div>';
   return h+'<div class="mg-pkb" id="mgPb"></div></div>';
 }
 function pgFrame(S,st,ttl,sub,board){
   var pill=(S.need&&S.phase!=='reveal')?'<div class="mg-pill'+(S.round>=S.need?' g':'')+'" style="font-size:3vmin;margin-top:1vmin">Round '+Math.max(1,S.round)+' of '+S.need+'</div>':'';
-  st.innerHTML='<div class="mg-t gold" style="font-size:8vmin;margin-bottom:1vmin">'+ttl+'</div>'+pill+board+'<div style="min-height:11vmin">'+(sub?'<div class="mg-s">'+sub+'</div>':'')+
+  var big=S.type==='plinko';st.innerHTML='<div class="mg-t gold" style="font-size:'+(big?5.6:8)+'vmin;margin-bottom:1vmin">'+ttl+'</div>'+pill+board+'<div style="min-height:'+(big?7:11)+'vmin">'+(sub?'<div class="mg-s">'+sub+'</div>':'')+
     (S.phase==='pick'?(S.collect?'<div class="mg-count" id="mgCd" style="font-size:9vmin"></div><div class="mg-pill" id="mgGot"></div>':'<div class="mg-s"><b>Make your pick!</b></div>'):'')+
     (S.phase==='reveal'?'<div class="mg-t gold" id="mgRs" style="font-size:8vmin;margin-top:1vmin"></div><div id="mgRs2"></div>':'')+'</div>';
 }
@@ -5897,12 +5898,12 @@ TVG.plinko={
     pgFrame(S,st,{ready:'Plinko!',pick:'Which slot will it land in?',drop:'Here it comes\u2026',reveal:''}[p],p==='ready'?'Pick a slot. Get '+(S.need||6)+' in a row to win!':'',pkBoard());
     var b=$('mgPb');
     if(p==='drop'){
-      var x=40,steps=[[40,6.5]];
-      S.tv.path.forEach(function(d,r){x+=d?8:-8;steps.push([x,r<3?10+9*(r+1)-3.5:51]);});
-      steps.forEach(function(s,i){tvT(function(){b.style.left=(s[0]-2.5)+'vmin';b.style.top=(s[1]-2.5)+'vmin';snd(i<steps.length-1?'tick':'ding');},500+i*520);});
-      tvT(function(){var e=$('mgPs'+S.fin);if(e)e.classList.add('hit');},500+steps.length*520);
+      var x=2,steps=[[(x+.5)*PKW,PKY-4]];
+      S.tv.path.forEach(function(d,r){x+=d?.5:-.5;steps.push([(x+.5)*PKW,r<7?PKY+PKD*(r+1)-4:55]);});
+      steps.forEach(function(s,i){tvT(function(){b.style.left=(s[0]-2.1)+'vmin';b.style.top=(s[1]-2.1)+'vmin';snd(i<steps.length-1?'tick':'ding');},500+i*600);});
+      tvT(function(){var e=$('mgPs'+S.fin);if(e)e.classList.add('hit');},500+steps.length*600);
     }else if(p==='reveal'){
-      b.style.transition='none';b.style.left=(8+16*S.fin-2.5)+'vmin';b.style.top='48.5vmin';$('mgPs'+S.fin).classList.add('hit');
+      b.style.transition='none';b.style.left=((S.fin+.5)*PKW-2.1)+'vmin';b.style.top='52.9vmin';$('mgPs'+S.fin).classList.add('hit');
       tvT(function(){snd('ding');},300);
       var tl=S.tal||[0,0,0,0,0];
       if(S.ph){
@@ -5952,12 +5953,12 @@ TVG.pong={
   upd:function(S){if(S.ph){setTxt('mgGot',S.got+' of '+S.nAlive+' locked in');}}
 };
 (function(){var s=document.createElement('style');s.textContent=[
-'.mg-pk{flex-shrink:0;position:relative;width:80vmin;height:58vmin;margin:3vmin auto 0}',
-'.mg-pkp{position:absolute;width:2vmin;height:2vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9aa3b5 60%,#555)}',
-'.mg-pks{position:absolute;top:46vmin;width:16vmin;height:10vmin;box-sizing:border-box;border:.5vmin solid rgba(255,255,255,.35);border-top:none;background:rgba(255,255,255,.07);text-align:center;transition:background .3s,box-shadow .3s}',
+'.mg-pk{flex-shrink:0;position:relative;width:96vmin;height:65vmin;margin:2vmin auto 0}',
+'.mg-pkp{position:absolute;width:1.6vmin;height:1.6vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9aa3b5 60%,#555)}',
+'.mg-pks{position:absolute;top:55vmin;width:19.2vmin;height:10vmin;box-sizing:border-box;border:.5vmin solid rgba(255,255,255,.35);border-top:none;background:rgba(255,255,255,.07);text-align:center;transition:background .3s,box-shadow .3s}',
 '.mg-pks b{font-family:"Anton",sans-serif;font-size:6vmin;color:var(--gold,#e8b94e);line-height:10vmin;font-weight:400}',
 '.mg-pks.hit{background:rgba(74,222,128,.35);box-shadow:0 0 4vmin rgba(74,222,128,.8)}',
-'.mg-pkb{position:absolute;width:5vmin;height:5vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c2,#e8b94e 55%,#8a5a00);box-shadow:0 .6vmin 1.2vmin rgba(0,0,0,.5);transition:left .5s linear,top .5s cubic-bezier(.3,0,.8,.7);left:37.5vmin;top:-3vmin;z-index:3}',
+'.mg-pkb{position:absolute;width:4.2vmin;height:4.2vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c2,#e8b94e 55%,#8a5a00);box-shadow:0 .6vmin 1.2vmin rgba(0,0,0,.5);transition:left .55s ease-in-out,top .55s cubic-bezier(.3,0,.8,.7);left:45.9vmin;top:2.4vmin;z-index:3}',
 '.mg-pg{flex-shrink:0;position:relative;width:90vmin;height:54vmin;margin:2vmin auto 0;border-radius:3vmin;background:linear-gradient(#1c7a4a,#0e4a2b);border:.8vmin solid #6b4423;box-shadow:inset 0 0 6vmin rgba(0,0,0,.5)}',
 '.mg-pc{position:absolute;width:12vmin;height:13vmin;background:linear-gradient(90deg,#b3162f,#ff4d6d 40%,#b3162f);clip-path:polygon(10% 0,90% 0,100% 100%,0 100%);transition:filter .3s}',
 '.mg-pc:before{content:"";position:absolute;left:0;right:0;top:0;height:2.4vmin;background:rgba(255,255,255,.35)}',
@@ -6029,7 +6030,7 @@ P+'.mg-die{background:linear-gradient(145deg,#fffefa,#d9d4c4);box-shadow:inset -
 P+'.mg-die i.on{background:radial-gradient(circle at 35% 30%,#555,#000)}',
 P+'.mg-dtot{text-shadow:0 .4vmin .8vmin #000}',
 /* plinko: game-show cabinet */
-P+'.mg-pk{background:linear-gradient(#27274d,#0b0b1c);border:1.2vmin solid #c8921c;border-radius:1.6vmin;box-shadow:0 0 5vmin rgba(255,211,90,.35),0 2.4vmin 4vmin rgba(0,0,0,.65),inset 0 0 6vmin #000}',
+P+'.mg-pk{overflow:hidden;background:linear-gradient(#27274d,#0b0b1c);border:1.2vmin solid #c8921c;border-radius:1.6vmin;box-shadow:0 0 5vmin rgba(255,211,90,.35),0 2.4vmin 4vmin rgba(0,0,0,.65),inset 0 0 6vmin #000}',
 P+'.mg-pks{background:linear-gradient(#3a3a66,#14142c);border-color:#c8921c}',
 P+'.mg-pks:nth-last-of-type(odd){background:linear-gradient(#3a3a66,#14142c)}',
 P+'.mg-pks b{text-shadow:0 .3vmin .5vmin #000}',
