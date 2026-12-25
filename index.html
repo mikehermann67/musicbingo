@@ -872,6 +872,8 @@
           </select>
           <button class="host-btn" id="hostTestBingoSoundBtn" type="button">&#9654; Test</button>
         </div>
+        <label class="host-check" style="margin-top:10px;"><input type="checkbox" id="hostBingoWaitToggle"> Play suspense music while a Bingo is being checked</label>
+        <button class="host-btn" id="hostTestWaitBtn" type="button" style="margin-top:6px;">&#9654; Test the checking music (click again to stop)</button>
         <button class="host-btn" id="hostOpenDisplayBtn" type="button" style="margin-top:12px;">&#128250; Open projector display</button>
         <div class="host-small" style="margin-top:6px;">Opens a second window for a TV or projector. Drag it to that screen and click it to go fullscreen.</div>
       </div>
@@ -2494,6 +2496,7 @@
     hostEl('hostCelebrateToggle').checked = !!settings.celebrate;
     hostEl('hostCelebrateSoundToggle').checked = settings.celebrateSound !== false;
     hostEl('hostBingoSoundSelect').value = settings.bingoSound || 'siren';
+    hostEl('hostBingoWaitToggle').checked = settings.bingoWait !== false;
     hostEl('hostTimerBeepToggle').checked = !!settings.timerBeep;
     hostEl('hostTimerDisplayToggle').checked = !!settings.timerOnDisplay;
     if(!timer.total) timerReset(); else renderTimer();
@@ -3043,11 +3046,13 @@
       heldMemo.music = !!playback.playing;
       heldMemo.timer = !!timer.running;
       gameHeld = true; heldReason = reason || 'pause';
+      if(heldReason === 'bingo' && settings.bingoWait !== false && (!projectorWin || projectorWin.closed)) bingoWait(true);
       fadeSeq++;                                   // cancel any fade in progress
       if(playback.playing) pausePlayback(false);
       if(timer.running) timerPause();
     } else {
       gameHeld = false; heldReason = '';
+      bingoWait(false);
       var music = heldMemo.music, tmr = heldMemo.timer;
       heldMemo = { music: false, timer: false };
       if(music){ playback.volZero = false; setVol(baseVolume()); togglePlayback(); }
@@ -3225,6 +3230,54 @@
       if(sfx.ctx.state === 'suspended') sfx.ctx.resume();
     }catch(e){}
   }
+  /* ---- suspense music while a Bingo is checked (original, synthesized) ---- */
+  var bw = { on:false, timer:null, next:0, step:0, gain:null };
+  var BW_E = 0.26;
+  var BW_CH = [
+    { r:110.0, n:[220.0, 261.6, 329.6] },   // Am
+    { r:87.3,  n:[174.6, 220.0, 261.6] },   // F
+    { r:73.4,  n:[146.8, 174.6, 220.0] },   // Dm
+    { r:82.4,  n:[164.8, 207.7, 246.9] }    // E
+  ];
+  function bwTone(f, t, dur, vol, type){
+    var c = sfx.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(bw.gain); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function bwSched(){
+    if(!bw.on || !sfx.ctx) return;
+    while(bw.next < sfx.ctx.currentTime + 1){
+      var t = bw.next, st = bw.step, bar = Math.floor(st / 8) % 4, k = st % 8, ch = BW_CH[bar];
+      if(k === 0 || k === 3 || k === 6) bwTone(ch.r, t, BW_E * 2.2, 0.34, 'triangle');
+      var pat = [0, 1, 2, 1, 0, 1, 2, 1];
+      bwTone(ch.n[pat[k]] * (k % 4 === 0 ? 2 : 1), t, BW_E * 0.9, 0.11, 'triangle');
+      if(k === 0) bwTone(ch.n[0] / 2, t, BW_E * 7, 0.07, 'sine');
+      sfxNoise(t, 0.035, 'highpass', 6500, 0, k % 2 ? 0.035 : 0.06, 0);
+      if(bar === 3 && k >= 4) bwTone(ch.n[2] * (2 + (k - 4) * 0.12), t, BW_E * 0.8, 0.05, 'sine');
+      bw.next += BW_E; bw.step++;
+    }
+  }
+  function bingoWait(on, test){
+    if(!on){
+      if(!bw.on) return;
+      bw.on = false; clearInterval(bw.timer); bw.timer = null;
+      try{ bw.gain.gain.setTargetAtTime(0, sfx.ctx.currentTime, 0.12); }catch(e){}
+      return;
+    }
+    if(bw.on) return;
+    sfx.on = true; sfxInit(); bw.on = true;
+    var tries = 0;
+    (function go(){
+      if(!bw.on) return;
+      if(!(sfx.ctx && sfx.ctx.state === 'running')){ if(tries++ < 40) setTimeout(go, 150); return; }
+      var c = sfx.ctx;
+      bw.gain = c.createGain(); bw.gain.gain.value = 0.55; bw.gain.connect(sfx.master);
+      try{ sfx.master.gain.cancelScheduledValues(c.currentTime); sfx.master.gain.setValueAtTime(0.7, c.currentTime); }catch(e){}
+      bw.next = c.currentTime + (test ? 0.1 : 2.8); bw.step = 0;
+      bw.timer = setInterval(bwSched, 200); bwSched();
+    })();
+  }
   function sfxReady(){ return sfx.on && sfx.ctx && sfx.ctx.state === 'running'; }
   function sfxNoise(t, dur, type, f0, f1, gain, offset){
     var c = sfx.ctx, src = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
@@ -3399,6 +3452,7 @@
     clearTimeout(celebTimer);
   }
   function showCelebration(ev){
+    bingoWait(false);
     if(ev && ev.event === 'alert'){ if(ev.t === lastEventT) return; lastEventT = ev.t; playAlertSound(ev.kind); return; }
     if(!ev || ev.t === lastEventT) return;
     lastEventT = ev.t;
@@ -3608,7 +3662,7 @@
       current: cur ? { title: cur.title, artist: cur.artist } : null,
       previous: prev,
       theme: dvThemeNow(),
-      held: gameHeld ? (heldReason || 'pause') : '',
+      held: gameHeld ? (heldReason || 'pause') : '', wait: settings.bingoWait !== false,
       winners: settings.displayShowWinners !== false ? (game.winners || []).map(function(x, i){ return { place: i + 1, card: x.card }; }) : [],
       winnerLimit: winnerLimit(),
       timer: settings.timerOnDisplay ? { running: timer.running, endsAt: timer.endsAt, remainingMs: timer.remainingMs, total: timer.total } : null
@@ -3667,6 +3721,7 @@
     dvTimerState = st.timer || null;
     applyDvTheme(st.theme);
     hostEl('dvHeld').classList.toggle('show', !!st.held);
+    bingoWait(st.held === 'bingo' && st.wait !== false);
     hostEl('dvHeldT').textContent = st.held === 'bingo' ? 'Bingo called!' : 'Game paused';
     hostEl('dvHeldS').textContent = st.held === 'bingo' ? 'Checking the card\u2026' : 'We\u2019ll be right back';
     updateDvTimer();
@@ -3794,6 +3849,8 @@
     hostEl('hostOpenDisplayBtn').onclick = openDisplayWindow;
     hostEl('hostCelebrateSoundToggle').onchange = function(e){ settings.celebrateSound = e.target.checked; saveState(); };
     hostEl('hostCelebrateToggle').onchange = function(e){ settings.celebrate = e.target.checked; saveState(); };
+    hostEl('hostBingoWaitToggle').onchange = function(e){ settings.bingoWait = e.target.checked; saveState(); if(!e.target.checked) bingoWait(false); broadcastDisplay(); };
+    hostEl('hostTestWaitBtn').onclick = function(){ if(bw.on){ bingoWait(false); } else { bingoWait(true, true); } };
     hostEl('hostBingoSoundSelect').onchange = function(e){ settings.bingoSound = e.target.value; saveState(); };
     hostEl('hostTestBingoSoundBtn').onclick = function(){ sendBingoAlert(hostEl('hostBingoSoundSelect').value === 'off' ? 'siren' : hostEl('hostBingoSoundSelect').value); };
     hostEl('hostTestCelebrateBtn').onclick = function(){ sendCelebration(parseInt(hostEl('verifyInput').value, 10) || 7); };
